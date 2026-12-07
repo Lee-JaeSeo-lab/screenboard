@@ -40,6 +40,7 @@ except Exception:  # segno 없으면 QR 생략
     segno = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PARSER_VERSION = 2  # 본문 정리 규칙을 바꾸면 올린다 → 저장된 글도 다음 실행 때 다시 읽음
 KST = dt.timezone(dt.timedelta(hours=9))
 DATE_FULL = re.compile(r"(?<!\d)(20\d\d)\s*[.\-/ ]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})(?!\d)")
 CAMPUS = ("강릉", "춘천", "원주", "삼척", "도계", "ALL")
@@ -236,7 +237,7 @@ def parse_detail(html, url, title):
         elif t.name in ("td", "th"):
             t.append(" ")
     raw_lines = body.get_text("").replace("\u200b", "").replace("\ufeff", "").split("\n")
-    lines = tidy_lines([clean(x) for x in raw_lines], title)
+    lines = tidy_lines([clean(x) for x in raw_lines], title, trim_head=(how == "heuristic"))
     host = urlparse(url).netloc
     images = []
     for img in body.find_all("img", src=True):
@@ -261,28 +262,45 @@ def norm(s):
     return re.sub(r"[\W_]+", "", re.sub(r"^\s*\[[^\]]{1,12}\]\s*", "", s or ""))
 
 
-def tidy_lines(lines, title):
-    """본문 줄 정리: 빈 줄, 본문 위의 제목·등록일·조회수 머리 정보, 첨부파일 줄을 뺀다."""
+HEAD_LINE = re.compile(r"^(등록일|수정일|조회수|조회|작성일|작성자|작성부서|담당부서|게시일)\s*[:：]?\s*[\d.\-,:\s]*$")
+NOISE_WORDS = {"공지", "공지사항", "게시판", "인쇄", "공유", "목록", "첨부", "첨부파일", "본문", "내용"}
+TAIL_WORDS = {"목록", "이전글", "다음글", "이전 글", "다음 글", "이전", "다음"}
+
+
+def tidy_lines(lines, title, trim_head=False):
+    """본문 줄 정리: 왼쪽 메뉴, 제목·등록일·조회수 머리 정보, 첨부파일 줄, 목록·이전글 꼬리를 뺀다."""
     lines = [x for x in lines if len(x) >= 2 and not re.fullmatch(r"[\W_]+", x)]
-    head = lines[:14]
-    if "내용" in head:  # 학교 사이트: 제목·등록일·수정일·조회수·'내용' 다음부터가 본문
-        lines = lines[head.index("내용") + 1:]
-    else:
-        out, skip = [], False
-        for i, x in enumerate(lines):
-            if i < 14 and x in HEAD_LABELS:
-                skip = True
-                continue
-            if skip:
-                skip = False
-                if len(x) <= 25:
-                    continue
-            out.append(x)
-        lines = out
     t = norm(title)
+    cut = False
+    if trim_head and t:  # 본문 위치를 추정한 경우: 메뉴 등은 글 제목 줄 앞에 있다
+        for i, x in enumerate(lines[:150]):
+            if norm(x) == t:
+                lines, cut = lines[i + 1:], True
+                break
+    if "내용" in lines[:150]:  # 학교 사이트: 등록일·조회수 다음 '내용' 다음부터가 본문
+        lines, cut = lines[lines.index("내용") + 1:], True
+    if trim_head and not cut:  # 그래도 못 찾으면 앞쪽의 짧은 줄(메뉴)을 버린다
+        while lines and len(lines[0]) < 20 and not FACT_RE.match(lines[0]):
+            lines.pop(0)
+    out, skip = [], False
+    for i, x in enumerate(lines):
+        if i < 40 and x.startswith("내용 "):
+            x = x[3:]
+        if i < 25 and (HEAD_LINE.match(x) or x in HEAD_LABELS):
+            skip = x in HEAD_LABELS  # 이름표만 있는 줄이면 다음 줄(값)도 뺀다
+            continue
+        if skip:
+            skip = False
+            if len(x) <= 25:
+                continue
+        if i < 5 and x in NOISE_WORDS:
+            continue
+        if x in TAIL_WORDS and out:  # 목록·이전글·다음글이 나오면 본문 끝
+            break
+        out.append(x)
     if t:
-        lines = [x for i, x in enumerate(lines) if not (i < 3 and norm(x) == t)]
-    return [x for x in lines if not ATTACH_LINE.search(x)]
+        out = [x for i, x in enumerate(out) if not (i < 3 and norm(x) == t)]
+    return [x for x in out if not ATTACH_LINE.search(x)]
 
 
 def densest_block(soup):
@@ -521,19 +539,29 @@ def main():
             pick = [c for c in pool if c["date"] >= floor][: int(rule["min_items"])]
         chosen += pick[: int(rule["max_items"])]
 
+    # 사진·QR 파일은 저장소에 넣지 않고 Actions 보관함(cache)에 둔다. 보관함이 비면 다시 받는다.
+    site_root = os.path.dirname(os.path.abspath(args.out))
+
+    def have(rel):
+        return bool(rel) and os.path.exists(os.path.join(site_root, rel))
+
     # 새 글만 본문 읽기
     items = []
     for c in chosen:
         old = prev_by_id.get(c["id"])
-        if c.pop("_kept", False) or (old and old.get("title") == c["title"] and "summary" in old):
+        photos_ok = bool(old) and all(have(im.get("src")) for im in old.get("images", []))
+        if c.pop("_kept", False) or (old and old.get("title") == c["title"] and "summary" in old
+                                     and old.get("pv") == PARSER_VERSION and photos_ok):
             keep = dict(old)
+            if keep.get("qr") and not have(keep["qr"]) and not args.dry_run:
+                keep["qr"] = save_qr(keep["url"], args.out, hashlib.md5(keep["id"].encode()).hexdigest()[:10])
             keep.update({k: c[k] for k in ("date", "campus", "board", "screen") if k in c})
             items.append(keep)
             continue
         thumb = c.pop("_thumb", None)
         max_img = c.pop("_max_img", None)
         c["_max_img"] = max_img
-        item = dict(c, summary="", facts=[], images=[], qr=None, deadline=None,
+        item = dict(c, summary="", facts=[], images=[], qr=None, deadline=None, pv=PARSER_VERSION,
                     first_seen=(old or {}).get("first_seen", now_iso))
         stem = hashlib.md5(c["id"].encode()).hexdigest()[:10]
         srcs = [thumb] if thumb else []
