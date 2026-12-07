@@ -1,0 +1,35 @@
+{
+  "user_agent": "Mozilla/5.0 (compatible; ESE-ScreenBoard/1.0; KNU Gangneung ESE dept. notice screen)",
+  "request_gap_sec": 1.0,
+  "per_board": 6,
+  "max_images_per_post": 4,
+  "screens": {
+    "dept":   { "max_age_days": 30, "min_items": 8, "max_items": 12 },
+    "school": { "max_age_days": 21, "min_items": 8, "max_items": 14 }
+  },
+  "campus_allow": ["강릉", "ALL"],
+  "boards": [
+    { "key": "dept-notice", "screen": "dept", "name": "학과 공지",
+      "list_url": "https://ese.kangwon.ac.kr/bbs/ee/233/artclList.do",
+      "link_re": "/bbs/ee/233/(\\d+)/artclView\\.do" },
+    { "key": "dept-news", "screen": "dept", "name": "학과 소식",
+      "list_url": "https://ese.kangwon.ac.kr/bbs/ee/234/artclList.do",
+      "link_re": "/bbs/ee/234/(\\d+)/artclView\\.do", "max_images": 5 },
+
+    { "key": "knu-general", "screen": "school", "name": "일반공지",
+      "list_url": "https://www.kangwon.ac.kr/ko/bbs/504/list.do",
+      "link_re": "/ko/bbs/504/detail\\.do\\?.*?pstSn=(\\d+)" },
+    { "key": "knu-academic", "screen": "school", "name": "학사공지",
+      "list_url": "https://www.kangwon.ac.kr/ko/bbs/720/list.do",
+      "link_re": "/ko/bbs/720/detail\\.do\\?.*?pstSn=(\\d+)" },
+    { "key": "knu-scholarship", "screen": "school", "name": "장학공지",
+      "list_url": "https://www.kangwon.ac.kr/ko/bbs/721/list.do",
+      "link_re": "/ko/bbs/721/detail\\.do\\?.*?pstSn=(\\d+)" },
+    { "key": "knu-event", "screen": "school", "name": "행사안내",
+      "list_url": "https://www.kangwon.ac.kr/ko/bbs/715/list.do",
+      "link_re": "/ko/bbs/715/detail\\.do\\?.*?pstSn=(\\d+)" },
+    { "key": "knu-campus", "screen": "school", "name": "캠퍼스 소식",
+      "list_url": "https://www.kangwon.ac.kr/ko/bbs/438/list.do",
+      "link_re": "/ko/bbs/438/detail\\.do\\?.*?pstSn=(\\d+)" }
+  ]
+}

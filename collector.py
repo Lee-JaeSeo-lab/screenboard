@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""스크린보드 소식 수집기
+
+게시판 목록을 읽어 새 글을 찾고, 새 글만 열어 요약·사진·QR을 만든 뒤
+docs/data/news.json 으로 저장한다. 화면(docs/index.html)이 이 파일을 읽는다.
+
+  python collector.py            # 수집 후 저장
+  python collector.py --debug    # 게시판마다 무엇을 읽었는지 출력
+  python collector.py --dry-run  # 저장하지 않고 결과만 출력
+
+원칙
+- 목록은 매번 읽고, 글 본문은 처음 보는 글만 읽는다(서버 부담 최소).
+- 게시판 하나가 실패하면 그 게시판은 직전 결과를 그대로 쓴다.
+- 전부 실패하면 news.json 을 건드리지 않는다(화면이 비지 않게).
+- 목록 읽기는 글 주소 모양(link_re)만 기준으로 한다. 사이트 디자인이
+  바뀌어도 글 주소 형식이 같으면 계속 동작한다.
+"""
+import argparse
+import datetime as dt
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import time
+from urllib.parse import urljoin, urlparse, parse_qs
+
+import requests
+from bs4 import BeautifulSoup
+
+try:
+    from PIL import Image, ImageOps
+except Exception:  # Pillow 없으면 사진을 원본 그대로 저장
+    Image = None
+try:
+    import segno
+except Exception:  # segno 없으면 QR 생략
+    segno = None
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KST = dt.timezone(dt.timedelta(hours=9))
+DATE_FULL = re.compile(r"(?<!\d)(20\d\d)\s*[.\-/ ]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})(?!\d)")
+CAMPUS = ("강릉", "춘천", "원주", "삼척", "도계", "ALL")
+CAMPUS_LINE = re.compile(r"^(?:%s)(?:[\s·,/]+(?:%s))*$" % ("|".join(CAMPUS), "|".join(CAMPUS)))
+PIN_WORDS = ("공지", "일반공지", "[공지]", "Notice", "NOTICE")
+BODY_SELECTORS = [
+    ".view-con", ".artclView", ".view_con", ".view-content", ".view_cont",
+    ".bbs_view .cont", ".board_view .cont", ".bbs-view .cont", ".board-view .cont",
+    ".bbs_cont", ".board_cont", ".editor_view", ".txt_area", "#bbsContent",
+]
+FACT_KEYS = "일시|일자|기간|변경기간|신청기간|접수기간|모집기간|장소|대상|신청방법|마감|마감일|문의"
+FACT_RE = re.compile(
+    r"^[\s\-\*·•▶▷■□ㅇ○◦◆◇※\d\.\)\(]{0,6}(?:[가-하]\.\s*)?(%s)\s*[:：]\s*(.{2,90})$"
+    % "|".join(k and r"\s?".join(k) for k in FACT_KEYS.split("|"))
+)
+DEADLINE_WORDS = re.compile(r"마감|까지|기한|신청\s?기간|접수\s?기간|모집\s?기간")
+DATE_ANY = re.compile(
+    r"(?<![\d.])(?:(20\d\d)\s*(?:[./]|년)\s*)?(\d{1,2})\s*(?:[./]|월)\s*(\d{1,2})\s*(?:일|\.)?(?![\d])"
+)
+BAD_IMG = re.compile(r"emoticon|/icon|icon_|btn_|blank\.|spacer|logo|sns_", re.I)
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def clean(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+# ---------------------------------------------------------------- 목록 읽기
+def parse_list(html, board):
+    """목록 HTML에서 글(id, 제목, 날짜, 주소, 캠퍼스, 대표 사진)을 뽑는다."""
+    soup = BeautifulSoup(html, "html.parser")
+    link_re = re.compile(board["link_re"])
+    by_id = {}
+    for a in soup.find_all("a", href=True):
+        url = urljoin(board["list_url"], a["href"])
+        m = link_re.search(url)
+        if not m:
+            continue
+        pid = m.group(1)
+        row = find_row(a, link_re, board["list_url"])
+        ent = by_id.setdefault(pid, {"pid": pid, "url": url, "title": "", "row": row})
+        t = clean(a.get("title") if not a.get_text(strip=True) else a.get_text(" "))
+        t = re.sub(r"\s*(새글|새 글|NEW|New)\s*$", "", t)
+        t = re.sub(r"\s*(자세히\s?보기|상세보기)\s*$", "", t)
+        if len(t) > len(ent["title"]):
+            ent["title"] = t
+        if row is not None and (ent["row"] is None or len(str(row)) > len(str(ent["row"]))):
+            ent["row"] = row
+
+    posts = []
+    for ent in by_id.values():
+        row, title = ent.pop("row"), ent["title"]
+        if not title:
+            continue
+        strings = [clean(s) for s in row.stripped_strings] if row is not None else []
+        date = None
+        for s in strings:
+            if s == title or title in s:
+                continue
+            m = DATE_FULL.search(s)
+            if m:
+                date = to_date(m)
+                if date:
+                    break
+        if date is None:  # 제목 안에만 날짜가 있는 경우
+            m = DATE_FULL.search(" ".join(strings))
+            date = to_date(m) if m else None
+        campus = []
+        for s in strings:
+            if CAMPUS_LINE.match(s):
+                campus = [c for c in re.split(r"[\s·,/]+", s) if c]
+                break
+        pinned = bool(strings) and strings[0] in PIN_WORDS
+        if row is not None and "notice" in " ".join(row.get("class") or []):
+            pinned = True
+        thumb = None
+        if row is not None:
+            for img in row.find_all("img", src=True):
+                src = urljoin(board["list_url"], img["src"])
+                if "thumbnail" in src or "thumb" in src:
+                    thumb = src
+                    break
+        ent.update(date=date, campus=campus, pinned=pinned, thumb=thumb)
+        posts.append(ent)
+    return posts
+
+
+def find_row(a, link_re, base):
+    """링크에서 위로 올라가며 '이 글 한 줄'에 해당하는 요소를 찾는다."""
+    my = link_re.search(urljoin(base, a["href"])).group(1)
+    best, el = None, a
+    for _ in range(7):
+        el = el.parent
+        if el is None or el.name in ("body", "html", "[document]"):
+            break
+        ids = set()
+        for x in el.find_all("a", href=True):
+            m = link_re.search(urljoin(base, x["href"]))
+            if m:
+                ids.add(m.group(1))
+        if ids - {my}:  # 다른 글까지 포함하면 너무 올라온 것
+            break
+        best = el
+    return best
+
+
+def to_date(m):
+    try:
+        return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------- 본문 읽기
+def parse_detail(html, url, title):
+    soup = BeautifulSoup(html, "html.parser")
+    for t in soup(["script", "style", "noscript", "nav", "header", "footer", "form", "iframe"]):
+        t.decompose()
+    body = None
+    for sel in BODY_SELECTORS:
+        el = soup.select_one(sel)
+        if el and len(el.get_text(strip=True)) + 40 * len(el.find_all("img")) >= 20:
+            body = el
+            break
+    how = "selector"
+    if body is None:
+        body, how = densest_block(soup), "heuristic"
+    if body is None:
+        return {"lines": [], "images": [], "how": "none"}
+    for br in body.find_all("br"):
+        br.replace_with("\n")
+    lines = []
+    for raw in body.get_text("\n").split("\n"):
+        s = clean(raw)
+        if len(s) < 2 or s == title or re.fullmatch(r"[\W_]+", s):
+            continue
+        lines.append(s)
+    host = urlparse(url).netloc
+    images = []
+    for img in body.find_all("img", src=True):
+        src = urljoin(url, img["src"])
+        if urlparse(src).netloc != host or BAD_IMG.search(src) or src.lower().endswith((".gif", ".svg")):
+            continue
+        if src not in images:
+            images.append(src)
+    if how == "heuristic":  # 제목 아래 부서·날짜·조회수 같은 짧은 줄은 버림
+        while lines and (len(lines[0]) < 20 and not FACT_RE.match(lines[0])):
+            lines.pop(0)
+    return {"lines": lines, "images": images, "how": how}
+
+
+def densest_block(soup):
+    """본문 위치를 모를 때: 링크가 아닌 글자가 가장 많이 모인 구역을 고른다."""
+    best, best_own = None, 0
+    for el in soup.find_all(["div", "td", "article", "section"]):
+        txt = el.get_text(" ", strip=True)
+        if len(txt) < 60:
+            continue
+        link = sum(len(x.get_text(" ", strip=True)) for x in el.find_all("a"))
+        own = len(txt) - link
+        if own / len(txt) < 0.6:
+            continue
+        if own > best_own:
+            best, best_own = el, own
+    while best is not None:  # 글자의 대부분을 가진 자식이 있으면 그 안으로
+        nxt = None
+        for ch in best.find_all(["div", "td", "article", "section"], recursive=False):
+            if len(ch.get_text(" ", strip=True)) >= 0.85 * len(best.get_text(" ", strip=True)):
+                nxt = ch
+                break
+        if nxt is None:
+            break
+        best = nxt
+    return best
+
+
+def make_summary(lines, limit=170):
+    keep = [s for s in lines if not FACT_RE.match(s)]
+    text = clean(" ".join(keep))
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    for mark in ("다. ", "요. ", ". ", " "):
+        i = cut.rfind(mark)
+        if i > limit * 0.5:
+            return cut[: i + len(mark)].strip() + ("" if mark != " " else "…")
+    return cut + "…"
+
+
+def make_facts(lines, limit=4):
+    facts, seen = [], set()
+    for s in lines:
+        m = FACT_RE.match(s)
+        if not m:
+            continue
+        key = re.sub(r"\s", "", m.group(1))
+        if key in seen:
+            continue
+        seen.add(key)
+        facts.append([key, clean(m.group(2))])
+        if len(facts) >= limit:
+            break
+    return facts
+
+
+def find_deadline(title, lines, post_date):
+    """제목의 '(~12.11.)'이나 본문의 '마감·까지·신청기간' 줄에서 마감일을 찾는다."""
+    def dates_in(s):
+        out = []
+        for m in DATE_ANY.finditer(s):
+            mo, d = int(m.group(2)), int(m.group(3))
+            if not (1 <= mo <= 12 and 1 <= d <= 31):
+                continue
+            y = int(m.group(1)) if m.group(1) else post_date.year
+            try:
+                x = dt.date(y, mo, d)
+            except ValueError:
+                continue
+            if not m.group(1) and x < post_date - dt.timedelta(days=60):
+                x = dt.date(y + 1, mo, d)
+            out.append(x)
+        return out
+
+    m = re.search(r"~\s*((?:20\d\d\s*[./]\s*)?\d{1,2}\s*[./]\s*\d{1,2})", title)
+    if m:
+        ds = dates_in(m.group(1))
+        if ds:
+            return ds[-1]
+    strong, weak = [], []
+    for s in lines:
+        if not DEADLINE_WORDS.search(s):
+            continue
+        ds = [x for x in dates_in(s) if x >= post_date]
+        if ds:
+            (strong if re.search(r"마감|까지|기한", s) else weak).append(ds[-1])
+    if strong:
+        return strong[0]
+    if weak:
+        return weak[0]
+    return None
+
+
+# ---------------------------------------------------------------- 사진·QR
+def save_image(sess, src, out_dir, stem, referer):
+    r = sess.get(src, timeout=40, headers={"Referer": referer})
+    r.raise_for_status()
+    if len(r.content) < 3000:
+        return None
+    img_dir = os.path.join(out_dir, "img")
+    os.makedirs(img_dir, exist_ok=True)
+    if Image is not None:
+        im = Image.open(io.BytesIO(r.content))
+        im = ImageOps.exif_transpose(im)
+        if im.width < 300 and im.height < 300:
+            return None
+        if im.mode in ("RGBA", "P", "LA"):
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            im = im.convert("RGBA")
+            bg.paste(im, mask=im.split()[-1])
+            im = bg
+        else:
+            im = im.convert("RGB")
+        im.thumbnail((1600, 1600))
+        name = stem + ".jpg"
+        im.save(os.path.join(img_dir, name), "JPEG", quality=82, optimize=True)
+        return {"src": "data/img/" + name, "w": im.width, "h": im.height}
+    ext = os.path.splitext(urlparse(src).path)[1].lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+        ext = ".jpg"
+    name = stem + ext
+    with open(os.path.join(img_dir, name), "wb") as f:
+        f.write(r.content)
+    return {"src": "data/img/" + name}
+
+
+def save_qr(url, out_dir, stem):
+    if segno is None:
+        return None
+    qr_dir = os.path.join(out_dir, "qr")
+    os.makedirs(qr_dir, exist_ok=True)
+    name = stem + ".svg"
+    segno.make(url, error="m").save(os.path.join(qr_dir, name), scale=4, border=2, dark="#14202b", light="#ffffff")
+    return "data/qr/" + name
+
+
+# ---------------------------------------------------------------- 실행
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=os.path.join(HERE, "config.json"))
+    ap.add_argument("--out", default=os.path.join(HERE, "docs", "data"))
+    ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    cfg = json.load(open(args.config, encoding="utf-8"))
+    news_path = os.path.join(args.out, "news.json")
+    prev = {"items": []}
+    if os.path.exists(news_path):
+        try:
+            prev = json.load(open(news_path, encoding="utf-8"))
+        except Exception as e:
+            log("직전 news.json 을 읽지 못함:", e)
+    prev_by_id = {it["id"]: it for it in prev.get("items", [])}
+
+    sess = requests.Session()
+    sess.headers["User-Agent"] = cfg["user_agent"]
+    gap = float(cfg.get("request_gap_sec", 1.0))
+    today = dt.datetime.now(KST).date()
+    now_iso = dt.datetime.now(KST).isoformat(timespec="seconds")
+    allow = set(cfg.get("campus_allow") or [])
+
+    candidates, errors, ok_boards = [], [], 0
+    for b in cfg["boards"]:
+        try:
+            r = sess.get(b["list_url"], timeout=30)
+            r.raise_for_status()
+            posts = parse_list(r.content, b)
+            if not posts:
+                raise RuntimeError("글을 하나도 찾지 못함(주소 형식이 바뀌었을 수 있음)")
+            ok_boards += 1
+        except Exception as e:
+            errors.append({"board": b["key"], "error": str(e)[:200]})
+            log("[실패] %s: %s → 직전 결과 사용" % (b["name"], e))
+            for it in prev.get("items", []):
+                if it.get("board_key") == b["key"]:
+                    candidates.append(dict(it, _kept=True))
+            time.sleep(gap)
+            continue
+        dated = [p for p in posts if p["date"]]
+        if b["screen"] == "school" and allow:
+            dated = [p for p in dated if not p["campus"] or allow & set(p["campus"])]
+        dated.sort(key=lambda p: (p["date"], int(p["pid"])), reverse=True)
+        if args.debug:
+            log("\n[%s] 읽은 글 %d개 (날짜 있음·캠퍼스 통과 %d개)" % (b["name"], len(posts), len(dated)))
+            for p in dated[:10]:
+                log("  %s  %s  %s%s  %s" % (p["date"], p["pid"], "[고정] " if p["pinned"] else "",
+                                            p["title"][:50], " ".join(p["campus"])))
+        for p in dated[: int(cfg.get("per_board", 6))]:
+            candidates.append({
+                "id": "%s-%s" % (b["key"], p["pid"]), "board_key": b["key"], "screen": b["screen"],
+                "board": b["name"], "title": p["title"], "date": p["date"].isoformat(),
+                "url": p["url"], "campus": p["campus"], "_thumb": p["thumb"], "_max_img": b.get("max_images"),
+            })
+        time.sleep(gap)
+
+    if ok_boards == 0 and not prev.get("items"):
+        log("모든 게시판 읽기 실패, 직전 데이터도 없음 → 저장하지 않음")
+        return 1
+
+    # 화면별로 고르기: 최근 글 우선, 부족하면 오래된 글로 채움
+    chosen = []
+    for screen, rule in cfg["screens"].items():
+        pool = [c for c in candidates if c["screen"] == screen]
+        pool.sort(key=lambda c: (c["date"], c["id"]), reverse=True)
+        limit_day = (today - dt.timedelta(days=int(rule["max_age_days"]))).isoformat()
+        fresh = [c for c in pool if c["date"] >= limit_day]
+        if len(fresh) >= int(rule["min_items"]):
+            pick = fresh
+        else:  # 최근 글이 적으면 조금 더 오래된 글로 채우되, 너무 오래된 글은 쓰지 않음
+            floor = (today - dt.timedelta(days=int(rule.get("fill_max_age_days", 200)))).isoformat()
+            pick = [c for c in pool if c["date"] >= floor][: int(rule["min_items"])]
+        chosen += pick[: int(rule["max_items"])]
+
+    # 새 글만 본문 읽기
+    items = []
+    for c in chosen:
+        old = prev_by_id.get(c["id"])
+        if c.pop("_kept", False) or (old and old.get("title") == c["title"] and "summary" in old):
+            keep = dict(old)
+            keep.update({k: c[k] for k in ("date", "campus", "board", "screen") if k in c})
+            items.append(keep)
+            continue
+        thumb = c.pop("_thumb", None)
+        max_img = c.pop("_max_img", None)
+        c["_max_img"] = max_img
+        item = dict(c, summary="", facts=[], images=[], qr=None, deadline=None,
+                    first_seen=(old or {}).get("first_seen", now_iso))
+        stem = hashlib.md5(c["id"].encode()).hexdigest()[:10]
+        srcs = [thumb] if thumb else []
+        try:
+            r = sess.get(c["url"], timeout=30)
+            r.raise_for_status()
+            d = parse_detail(r.content, c["url"], c["title"])
+            item["summary"] = make_summary(d["lines"])
+            item["facts"] = make_facts(d["lines"])
+            item["lines"] = [x[:160] for x in d["lines"][:22]]  # 학과 양식의 본문 칸에 쓴다
+            dl = find_deadline(c["title"], d["lines"], dt.date.fromisoformat(c["date"]))
+            item["deadline"] = dl.isoformat() if dl else None
+            srcs = d["images"][: int(c.get("_max_img") or cfg.get("max_images_per_post", 4))] or srcs
+            if args.debug:
+                log("  [새 글] %s | 본문 %s, %d줄, 사진 %d장, 마감 %s" % (
+                    c["title"][:40], d["how"], len(d["lines"]), len(srcs), item["deadline"]))
+        except Exception as e:
+            errors.append({"post": c["id"], "error": str(e)[:200]})
+            log("  [본문 실패] %s: %s (제목만 표시)" % (c["title"][:40], e))
+            item.pop("summary", None)  # 다음 실행 때 본문을 다시 시도
+        if not args.dry_run:
+            for i, src in enumerate(srcs):
+                try:
+                    time.sleep(gap / 2)
+                    saved = save_image(sess, src, args.out, "%s_%d" % (stem, i), c["url"])
+                    if saved:
+                        item["images"].append(saved)
+                except Exception as e:
+                    log("  사진 실패:", src[:80], e)
+        if not args.dry_run:
+            item["qr"] = save_qr(c["url"], args.out, stem)
+        items.append(item)
+        time.sleep(gap)
+
+    for it in items:
+        it.pop("_thumb", None)
+        it.pop("_max_img", None)
+    out = {"generated_at": now_iso, "items": items, "errors": errors}
+
+    if args.dry_run:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return 0
+
+    # 내용이 바뀌었을 때만 저장(6일 넘게 안 바뀌면 한 번 저장)
+    same = json.dumps(prev.get("items"), sort_keys=True, ensure_ascii=False) == json.dumps(
+        items, sort_keys=True, ensure_ascii=False)
+    stale = True
+    try:
+        stale = (dt.datetime.now(KST) - dt.datetime.fromisoformat(prev["generated_at"])).days >= 6
+    except Exception:
+        pass
+    if same and not stale:
+        log("바뀐 것 없음 (게시판 %d/%d 정상)" % (ok_boards, len(cfg["boards"])))
+        return 0
+    os.makedirs(args.out, exist_ok=True)
+    tmp = news_path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, news_path)
+
+    # 더 이상 쓰지 않는 사진·QR 지우기
+    used = set()
+    for it in items:
+        used.update(os.path.basename(im["src"]) for im in it.get("images", []))
+        if it.get("qr"):
+            used.add(os.path.basename(it["qr"]))
+    for sub in ("img", "qr"):
+        d = os.path.join(args.out, sub)
+        if os.path.isdir(d):
+            for name in os.listdir(d):
+                if name not in used:
+                    os.remove(os.path.join(d, name))
+    log("저장: %d건 (게시판 %d/%d 정상, 오류 %d건)" % (len(items), ok_boards, len(cfg["boards"]), len(errors)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
