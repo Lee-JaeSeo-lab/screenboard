@@ -1,9 +1,9 @@
 name: 소식 수집
 on:
   schedule:
-    - cron: "*/15 * * * *"
-  workflow_dispatch:
-  push:
+    - cron: "*/15 * * * *"    # 15분마다 (GitHub 사정으로 몇 분 늦을 수 있음)
+  workflow_dispatch:           # Actions 탭에서 손으로 바로 실행
+  push:                        # 화면 파일을 고쳐 올리면 바로 반영
     branches: [main]
     paths-ignore: ["docs/data/**"]
 permissions:
@@ -18,9 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      changed: ${{ steps.save.outputs.changed }}
+      deploy: ${{ steps.save.outputs.deploy }}
     steps:
       - uses: actions/checkout@v6
+      # 사진·QR은 저장소 기록에 쌓지 않고 보관함(cache)에 둔다
+      - name: 사진 보관함 불러오기
+        id: restore
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            docs/data/img
+            docs/data/qr
+          key: photos-${{ github.run_id }}
+          restore-keys: photos-
+      - name: 사진 목록 기록
+        id: before
+        run: echo "sum=$(find docs/data/img docs/data/qr -type f 2>/dev/null | sort | md5sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -31,24 +44,44 @@ jobs:
       - name: 바뀐 소식 저장
         id: save
         run: |
+          after=$(find docs/data/img docs/data/qr -type f 2>/dev/null | sort | md5sum | cut -c1-32)
+          has=$(find docs/data/img docs/data/qr -type f 2>/dev/null | head -1)
+          photos=false
+          if [ -n "$has" ] && { [ "$after" != "${{ steps.before.outputs.sum }}" ] || [ -z "${{ steps.restore.outputs.cache-matched-key }}" ]; }; then
+            photos=true
+          fi
           git config user.name "screenboard-bot"
           git config user.email "screenboard-bot@users.noreply.github.com"
-          git add docs/data
-          if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
+          git rm -r --cached --ignore-unmatch -q docs/data/img docs/data/qr
+          git add docs/data/news.json
+          changed=false
+          if ! git diff --cached --quiet; then
             git commit -m "소식 갱신"
             git push || (git pull --rebase && git push)
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            changed=true
           fi
+          echo "photos=$photos" >> "$GITHUB_OUTPUT"
+          if [ "$changed" = true ] || [ "$photos" = true ] || [ "${{ github.event_name }}" != schedule ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 사진 보관함 저장
+        if: steps.save.outputs.photos == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            docs/data/img
+            docs/data/qr
+          key: photos-${{ github.run_id }}
       - name: 화면 파일 묶기
-        if: steps.save.outputs.changed == 'true' || github.event_name != 'schedule'
+        if: steps.save.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs
   deploy:
     needs: collect
-    if: needs.collect.outputs.changed == 'true' || github.event_name != 'schedule'
+    if: needs.collect.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
