@@ -21,6 +21,8 @@ jobs:
       deploy: ${{ steps.save.outputs.deploy }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main   # 앞선 실행이 방금 저장한 최신 상태에서 시작
       # 사진·QR은 저장소 기록에 쌓지 않고 보관함(cache)에 둔다
       - name: 사진 보관함 불러오기
         id: restore
@@ -57,7 +59,19 @@ jobs:
           changed=false
           if ! git diff --cached --quiet; then
             git commit -m "소식 갱신"
-            git push || (git pull --rebase && git push)
+            if ! git push; then
+              # 다른 실행이 먼저 저장했으면 그 위에 다시 얹는다 (사진 폴더는 잠시 치워 둠)
+              tmp="${RUNNER_TEMP:-/tmp}/photos_$$"; mkdir -p "$tmp"
+              mv docs/data/img docs/data/qr "$tmp"/ 2>/dev/null || true
+              if git pull --rebase -X theirs origin main && git push; then
+                echo "다시 얹어 저장했습니다."
+              else
+                echo "::warning::저장소에 저장하지 못했습니다(다른 실행과 겹침). 다음 실행에서 다시 저장합니다."
+                git rebase --abort 2>/dev/null || true
+              fi
+              rm -rf docs/data/img docs/data/qr
+              mv "$tmp"/* docs/data/ 2>/dev/null || true
+            fi
             changed=true
           fi
           echo "photos=$photos" >> "$GITHUB_OUTPUT"
