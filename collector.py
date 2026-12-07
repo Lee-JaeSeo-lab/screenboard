@@ -84,9 +84,7 @@ def parse_list(html, board):
         pid = m.group(1)
         row = find_row(a, link_re, board["list_url"])
         ent = by_id.setdefault(pid, {"pid": pid, "url": url, "title": "", "row": row})
-        t = clean(a.get("title") if not a.get_text(strip=True) else a.get_text(" "))
-        t = re.sub(r"\s*(새글|새 글|NEW|New)\s*$", "", t)
-        t = re.sub(r"\s*(자세히\s?보기|상세보기)\s*$", "", t)
+        t = pick_title(a)
         if len(t) > len(ent["title"]):
             ent["title"] = t
         if row is not None and (ent["row"] is None or len(str(row)) > len(str(ent["row"]))):
@@ -128,6 +126,63 @@ def parse_list(html, board):
         ent.update(date=date, campus=campus, pinned=pinned, thumb=thumb)
         posts.append(ent)
     return posts
+
+
+META_WORDS = {"작성일", "작성자", "조회", "조회수", "등록일", "수정일", "첨부", "첨부파일", "썸네일",
+              "새글", "새 글", "NEW", "New", "new", "공지", "Notice", "NOTICE", "자세히 보기", "자세히보기",
+              "상세보기", "더보기", "파일", "이미지"}
+DEPT_NAME = re.compile(r"^[가-힣A-Za-z]{2,12}(학과|학부|지원과|교육과|센터|사업단|본부|처|팀|원|실|과|단)$")
+TITLE_CLASS = re.compile(r"subject|subj|tit|title", re.I)
+
+
+def is_meta(s):
+    s = s.strip()
+    if not s or s in META_WORDS or s in CAMPUS:
+        return True
+    if re.fullmatch(r"[\d,\.\s]+", s):  # 번호, 조회수
+        return True
+    if DATE_FULL.fullmatch(s) or re.fullmatch(r"20\d\d[.\-/]\d{1,2}[.\-/]\d{1,2}\.?", s):
+        return True
+    if DEPT_NAME.match(s) and " " not in s:  # 부서 이름(예: 강릉학생지원과)
+        return True
+    return False
+
+
+def pick_title(a):
+    """링크 안 글자에서 제목만 고른다.
+    링크가 한 줄 전체(번호·캠퍼스·제목·부서·날짜·조회수)를 감싸는 게시판이 있어서,
+    군더더기를 건너뛰고 처음 나오는 글 덩어리를 제목으로 쓴다."""
+    root = a
+    for el in a.find_all(True):
+        if TITLE_CLASS.search(" ".join(el.get("class") or [])) and len(el.get_text(strip=True)) >= 4:
+            root = el
+            break
+    strings = [clean(x) for x in root.stripped_strings]
+    strings = [x for x in strings if x]
+    if not strings:
+        return clean(a.get("title") or "")
+    runs, cur, skip_next = [], [], False
+    for x in strings:
+        if skip_next and len(x) <= 20:  # '작성자' 다음의 '관리자' 같은 값
+            skip_next = False
+            if cur:
+                runs.append(cur)
+                cur = []
+            continue
+        skip_next = x in ("작성일", "작성자", "조회", "조회수", "등록일", "수정일")
+        if is_meta(x):
+            if cur:
+                runs.append(cur)
+                cur = []
+            continue
+        cur.append(x)
+    if cur:
+        runs.append(cur)
+    for r in runs:
+        t = clean(" ".join(r))
+        if len(t) >= 6:
+            return t
+    return clean(" ".join(runs[0])) if runs else ""
 
 
 def find_row(a, link_re, base):
@@ -174,12 +229,14 @@ def parse_detail(html, url, title):
         return {"lines": [], "images": [], "how": "none"}
     for br in body.find_all("br"):
         br.replace_with("\n")
-    lines = []
-    for raw in body.get_text("\n").split("\n"):
-        s = clean(raw)
-        if len(s) < 2 or s == title or re.fullmatch(r"[\W_]+", s):
-            continue
-        lines.append(s)
+    for t in body.find_all(True):
+        if t.name in BLOCK_TAGS:
+            t.insert_before("\n")
+            t.append("\n")
+        elif t.name in ("td", "th"):
+            t.append(" ")
+    raw_lines = body.get_text("").replace("\u200b", "").replace("\ufeff", "").split("\n")
+    lines = tidy_lines([clean(x) for x in raw_lines], title)
     host = urlparse(url).netloc
     images = []
     for img in body.find_all("img", src=True):
@@ -188,10 +245,44 @@ def parse_detail(html, url, title):
             continue
         if src not in images:
             images.append(src)
-    if how == "heuristic":  # 제목 아래 부서·날짜·조회수 같은 짧은 줄은 버림
-        while lines and (len(lines[0]) < 20 and not FACT_RE.match(lines[0])):
-            lines.pop(0)
     return {"lines": lines, "images": images, "how": how}
+
+
+BLOCK_TAGS = {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol", "dl",
+              "dt", "dd", "section", "article", "blockquote", "pre", "hr", "caption", "thead", "tbody"}
+ATTACH_LINE = re.compile(
+    r"^(파일|첨부|첨부파일|다운로드|미리보기|바로보기|내려받기)$"
+    r"|\.(hwp|hwpx|pdf|docx?|xlsx?|pptx?|zip|jpe?g|png)\s*(\(\s*[\d.,]+\s*[KMG]?B\s*\))?$"
+    r"|^[\d.,]+\s*(KB|MB|GB|kb|mb|Byte|bytes)$", re.I)
+HEAD_LABELS = {"등록일", "수정일", "조회수", "조회", "작성일", "작성자", "작성부서", "담당부서", "연락처", "내용"}
+
+
+def norm(s):
+    return re.sub(r"[\W_]+", "", re.sub(r"^\s*\[[^\]]{1,12}\]\s*", "", s or ""))
+
+
+def tidy_lines(lines, title):
+    """본문 줄 정리: 빈 줄, 본문 위의 제목·등록일·조회수 머리 정보, 첨부파일 줄을 뺀다."""
+    lines = [x for x in lines if len(x) >= 2 and not re.fullmatch(r"[\W_]+", x)]
+    head = lines[:14]
+    if "내용" in head:  # 학교 사이트: 제목·등록일·수정일·조회수·'내용' 다음부터가 본문
+        lines = lines[head.index("내용") + 1:]
+    else:
+        out, skip = [], False
+        for i, x in enumerate(lines):
+            if i < 14 and x in HEAD_LABELS:
+                skip = True
+                continue
+            if skip:
+                skip = False
+                if len(x) <= 25:
+                    continue
+            out.append(x)
+        lines = out
+    t = norm(title)
+    if t:
+        lines = [x for i, x in enumerate(lines) if not (i < 3 and norm(x) == t)]
+    return [x for x in lines if not ATTACH_LINE.search(x)]
 
 
 def densest_block(soup):
@@ -248,8 +339,17 @@ def make_facts(lines, limit=4):
     return facts
 
 
+DL_END = re.compile(r"마감|까지|기한")
+DL_WHAT = re.compile(r"신청|접수|모집|제출|지원서|원서")
+DL_PERIOD = re.compile(r"(신청|접수|모집|제출)\s?(기간|일정|기한)")
+DL_SKIP = re.compile(r"추가|사후|사전\s?[:：]|만족도|결과\s?발표|합격자|발표일|환불")
+
+
 def find_deadline(title, lines, post_date):
-    """제목의 '(~12.11.)'이나 본문의 '마감·까지·신청기간' 줄에서 마감일을 찾는다."""
+    """신청·접수 마감일을 찾는다. 확실하지 않으면 None (화면에 틀린 마감일을 띄우지 않기 위해).
+    - 제목의 '(~12.11.)'
+    - 본문에서 '신청/접수/모집/제출'과 '마감/까지/기한'이 함께 있는 줄, 또는 '신청기간/접수기간' 줄의 마지막 날짜
+    - 게시일 이후 90일 안의 날짜만"""
     def dates_in(s):
         out = []
         for m in DATE_ANY.finditer(s):
@@ -262,31 +362,41 @@ def find_deadline(title, lines, post_date):
             except ValueError:
                 continue
             if not m.group(1) and x < post_date - dt.timedelta(days=60):
-                x = dt.date(y + 1, mo, d)
+                try:
+                    x = dt.date(y + 1, mo, d)
+                except ValueError:
+                    continue
             out.append(x)
         return out
 
+    def ok(x):
+        return post_date <= x <= post_date + dt.timedelta(days=90)
+
     m = re.search(r"~\s*((?:20\d\d\s*[./]\s*)?\d{1,2}\s*[./]\s*\d{1,2})", title)
     if m:
-        ds = dates_in(m.group(1))
+        ds = [x for x in dates_in(m.group(1)) if ok(x)]
         if ds:
             return ds[-1]
-    strong, weak = [], []
-    for s in lines:
-        if not DEADLINE_WORDS.search(s):
+    merged, i = [], 0  # '접수기간:' 다음 줄에 날짜가 오는 경우 두 줄을 붙인다
+    while i < len(lines):
+        x = lines[i]
+        if i + 1 < len(lines) and len(x) <= 25 and DL_WHAT.search(x) and not dates_in(x):
+            x = x + " " + lines[i + 1]
+            i += 1
+        merged.append(x)
+        i += 1
+    for x in merged:
+        if DL_SKIP.search(x):
             continue
-        ds = [x for x in dates_in(s) if x >= post_date]
-        if ds:
-            (strong if re.search(r"마감|까지|기한", s) else weak).append(ds[-1])
-    if strong:
-        return strong[0]
-    if weak:
-        return weak[0]
+        if (DL_END.search(x) and DL_WHAT.search(x)) or DL_PERIOD.search(x):
+            ds = [d for d in dates_in(x) if ok(d)]
+            if ds:
+                return ds[-1]
     return None
 
 
 # ---------------------------------------------------------------- 사진·QR
-def save_image(sess, src, out_dir, stem, referer):
+def save_image(sess, src, out_dir, stem, referer, seen=None):
     r = sess.get(src, timeout=40, headers={"Referer": referer})
     r.raise_for_status()
     if len(r.content) < 3000:
@@ -305,6 +415,11 @@ def save_image(sess, src, out_dir, stem, referer):
             im = bg
         else:
             im = im.convert("RGB")
+        if seen is not None:  # 같은 사진(대표 사진과 본문 사진 등)은 한 번만
+            key = hashlib.md5(im.convert("L").resize((16, 16)).tobytes()).hexdigest()
+            if key in seen:
+                return None
+            seen.add(key)
         im.thumbnail((1600, 1600))
         name = stem + ".jpg"
         im.save(os.path.join(img_dir, name), "JPEG", quality=82, optimize=True)
@@ -440,10 +555,11 @@ def main():
             log("  [본문 실패] %s: %s (제목만 표시)" % (c["title"][:40], e))
             item.pop("summary", None)  # 다음 실행 때 본문을 다시 시도
         if not args.dry_run:
+            seen = set()
             for i, src in enumerate(srcs):
                 try:
                     time.sleep(gap / 2)
-                    saved = save_image(sess, src, args.out, "%s_%d" % (stem, i), c["url"])
+                    saved = save_image(sess, src, args.out, "%s_%d" % (stem, i), c["url"], seen)
                     if saved:
                         item["images"].append(saved)
                 except Exception as e:
