@@ -229,9 +229,27 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
 .sfoot{position:absolute;left:34px;top:912px;width:616px;height:168px}
 .pbar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
 .pbar i{display:block;width:0;height:100%;background:#F5B800}
-.qtxt{position:absolute;left:0;top:52px;color:#fff;font-size:28px;line-height:36px;font-weight:700}
-.qtxt span{display:block;margin-top:6px;font-size:22px;line-height:30px;font-weight:500;color:#8FA3B8}
+.qtxt{position:absolute;left:0;top:66px;color:#fff;font-size:28px;line-height:36px;font-weight:700;white-space:nowrap}
 .sqr{position:absolute;right:0;top:28px;width:112px;height:112px;border-radius:6px;background:#fff}
+/* 재생·멈춤 버튼 (격자 위 머리띠) */
+#splay{margin-right:24px;padding:0 18px 0 14px;font-size:26px;white-space:nowrap}
+#splay .ic{display:inline-block;width:18px;height:22px;margin-right:10px;vertical-align:-2px;position:relative}
+#splay .ic.pause:before,#splay .ic.pause:after{content:"";position:absolute;top:0;width:6px;height:22px;background:#13202E;border-radius:1px}
+#splay .ic.pause:before{left:1px}#splay .ic.pause:after{left:11px}
+#splay .ic.play{width:0;height:0;border-left:18px solid #13202E;border-top:11px solid transparent;border-bottom:11px solid transparent}
+#splay.paused{background:#FFE9A8;border-color:#F5B800}
+/* 전체 화면 풀기 (왼쪽 위, 작게) */
+.sexit{position:absolute;left:8px;top:3px;z-index:6;height:26px;padding:0 10px;border:1px solid #C9D2DB;border-radius:6px;
+  background:rgba(255,255,255,.85);color:#5B6875;font:inherit;font-size:16px;line-height:24px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sexit:active{background:#E3EAF2}
+/* 학교 화면 '글자 넣기': 오른쪽 칸 위에 사진, 아래에 제목·본문 */
+.pimg{position:absolute;left:0;top:0;width:616px;height:440px}
+.tpanel.mix{padding-top:0;overflow:hidden}
+.tpanel.mix h2{margin-top:12px;font-size:38px;-webkit-line-clamp:3}
+.tpanel.mix .t-facts{margin-top:24px}
+.tpanel.mix .t-facts li{padding:12px 0;font-size:26px}
+.tpanel.mix .t-sum{margin-top:20px;font-size:26px;-webkit-line-clamp:4}
+.tpanel.mix .t-body{margin-top:20px;font-size:26px}
 
 @media (prefers-reduced-motion:reduce){
   .pbox img,.tpanel{animation:none}
@@ -246,12 +264,13 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   <div class="top"><div class="name" id="name"></div><div class="clock" id="clock"></div></div>
   <div class="slides" id="slides"></div>
   <div class="sch" id="sch">
-    <div class="sch-head"><h1>강원대학교 소식</h1><div class="sch-meta"><span class="snav" id="snav"><button class="sbtn" type="button" id="sprev" aria-label="이전 쪽">‹</button><span id="spage"></span><button class="sbtn" type="button" id="snext" aria-label="다음 쪽">›</button></span><span id="sclock"></span><button class="sbtn" type="button" id="sfs">전체 화면</button></div></div>
+    <button class="sexit" type="button" id="sexit" style="display:none">전체 화면 풀기</button>
+    <div class="sch-head"><h1>강원대학교 소식</h1><div class="sch-meta"><button class="sbtn" type="button" id="splay"><i class="ic pause"></i><span>멈춤</span></button><span class="snav" id="snav"><button class="sbtn" type="button" id="sprev" aria-label="이전 쪽">‹</button><span id="spage"></span><button class="sbtn" type="button" id="snext" aria-label="다음 쪽">›</button></span><span id="sclock"></span><button class="sbtn" type="button" id="sfs">전체 화면</button></div></div>
     <div class="sch-grid" id="sgrid"></div>
     <div class="side">
       <div class="pbox" id="pbox"></div>
       <div class="sfoot" id="sfoot"><div class="pbar"><i id="pbar"></i></div>
-        <div class="qtxt">원문 보기<span>휴대폰 카메라로 QR을 비추세요</span></div><img class="sqr" id="sqr" alt=""></div>
+        <div class="qtxt">원문 보기</div><img class="sqr" id="sqr" alt=""></div>
     </div>
     <div class="szoom" id="szoom"></div>
   </div>
@@ -272,6 +291,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
    ?data=data/news.json    소식 파일 위치
    ?sel=주소               관리자 선택을 읽을 곳 (기본: store.json 의 구글 저장소 주소)
    ?hold=60                학교 화면을 손으로 만진 뒤 자동 넘김을 다시 시작하기까지(초)
+   ?pause=600              학교 화면 '멈춤' 버튼을 누른 뒤 아무도 안 만지면 다시 넘기기까지(초, 0 = '재생'을 누를 때까지)
    ?fs=0                   학교 화면의 '전체 화면' 버튼 숨기기
    시험용: ?at=2 (그 장에서 멈춤), ?now=2026-12-03 (오늘 날짜 고정)
    관리자 미리보기용: ?preview=1 (소식을 직접 읽지 않고 관리자 페이지가 보내 준 글 하나만 그림) */
@@ -285,6 +305,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   var PREVIEW=!!q.preview;
   var FREEZE=q.at!=null?parseInt(q.at,10):(PREVIEW?0:null);
   var HOLD=Math.max(10,parseFloat(q.hold)||60);
+  var PAUSE=(q.pause!=null&&q.pause!=='')?Math.max(0,parseFloat(q.pause)||0):600;
   var WEEK=['일','월','화','수','목','금','토'];
   var boot=Date.now(), sig='', slides=[], cur=-1, timer=null, imgTimer=null, pending=null;
 
@@ -590,15 +611,20 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     var a=it._imgs||[];if(!a.length)return null;
     if(it._picked)return a[0];                 // 관리자가 고른 사진
     for(var i=0;i<a.length;i++)if(a[i].h/a[i].w>=1.15)return a[i]; // 자동: 세로 그림(포스터)만
-    return null;
+    return it._apics?a[0]:null;                // '새 글 사진만'이면 가로 사진이라도 사진으로
   }
   function renderSide(it){
     var box=$('pbox');box.innerHTML='';
-    var p=posterOf(it),tb=null;
-    box.className='pbox'+(p?' zoomable':'');
-    if(p){var im=el('img');im.src=p.src;im.alt='';box.appendChild(im);}
+    var p=posterOf(it),tb=null,mix=!!(p&&it._stext),th=872;   // mix: 관리자가 '글자 넣기'를 켠 글 (사진 + 글자)
+    box.className='pbox'+(p?' zoomable':'')+(mix?' mix':'');
+    if(p&&!mix){var im=el('img');im.src=p.src;im.alt='';box.appendChild(im);}
     else{
-      var tp=el('div','tpanel'),d=day(it.date);
+      var tp=el('div','tpanel'+(mix?' mix':'')),d=day(it.date);
+      if(mix){
+        var ih=Math.min(440,Math.round(616*p.h/p.w)),pi=el('div','pimg'),pim=el('img');
+        pi.style.height=ih+'px';pim.src=p.src;pim.alt='';pi.appendChild(pim);box.appendChild(pi);
+        th=872-ih-24;tp.style.top=(ih+24)+'px';tp.style.height=th+'px';
+      }
       tp.appendChild(el('div','t-board',(it.board||'')+(d?'  ·  '+(d.getMonth()+1)+'월 '+d.getDate()+'일':'')));
       tp.appendChild(el('h2',null,String(it.title||'')));
       if(it._edited){ // 관리자가 고친 본문은 그대로 보여 준다
@@ -610,11 +636,11 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
         tp.appendChild(tb);
       }else{
         var f=it.facts||[];
-        if(f.length){var ul=el('ul','t-facts');for(var i=0;i<f.length&&i<4;i++){var li=el('li');li.appendChild(el('b',null,f[i][0]));li.appendChild(el('span',null,f[i][1]));ul.appendChild(li);}tp.appendChild(ul);}
+        if(f.length){var ul=el('ul','t-facts');for(var i=0;i<f.length&&i<(mix?3:4);i++){var li=el('li');li.appendChild(el('b',null,f[i][0]));li.appendChild(el('span',null,f[i][1]));ul.appendChild(li);}tp.appendChild(ul);}
         if(it.summary)tp.appendChild(el('p','t-sum',it.summary));
       }
       box.appendChild(tp);
-      if(tb){tb.style.height=Math.max(120,872-tb.offsetTop-12)+'px';shrink(tb,20,'… 이하 내용은 원문 참고');}
+      if(tb){tb.style.height=Math.max(120,th-tb.offsetTop-12)+'px';shrink(tb,20,'… 이하 내용은 원문 참고');}
     }
     var qr=safe(it.qr),q=$('sqr'),ft=$('sfoot');
     if(qr){q.src=qr;q.style.display='';ft.querySelector('.qtxt').style.display='';}
@@ -642,11 +668,29 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   /* 터치·클릭: 카드를 누르면 그 글, 같은 카드를 다시 누르거나 포스터를 누르면 크게.
      쪽은 화살표 버튼이나 격자를 옆으로 밀어서 넘긴다. 만진 뒤 HOLD초 동안 아무도 안 만지면 자동 넘김을 다시 시작한다. */
   function curItem(){return S.items[S.page*PER+S.cur];}
-  function holdOn(){
+  function playUI(){ // 넘기는 중이면 '멈춤', 쉬는 중이면 '재생'
+    var b=$('splay'),run=!S.hold;
+    b.className='sbtn'+(run?'':' paused');
+    b.firstChild.className='ic '+(run?'pause':'play');
+    b.lastChild.textContent=run?'멈춤':'재생';
+    b.setAttribute('aria-label',run?'자동 넘김 멈추기':'자동 넘김 다시 시작');
+  }
+  function holdOn(){ // 손으로 만지면 자동 넘김을 쉰다. '멈춤'을 눌렀으면 PAUSE초, 그 밖에는 HOLD초 뒤 다시 넘긴다
     S.hold=true;clearTimeout(S.timer);clearTimeout(S.idle);
     var bar=$('pbar');bar.style.transition='none';bar.style.width='0';
+    playUI();
     if(FREEZE!=null)return;
-    S.idle=setTimeout(function(){S.hold=false;zoom(false);if(S.items.length)focusCard(S.cur);},HOLD*1000);
+    var wait=S.paused?PAUSE:HOLD;
+    if(wait>0)S.idle=setTimeout(resume,wait*1000);
+  }
+  function resume(){
+    clearTimeout(S.idle);S.hold=false;S.paused=false;zoom(false);
+    if(S.items.length)focusCard(S.cur);
+    playUI();
+  }
+  function togglePlay(){
+    if(!S.items.length)return;
+    if(S.hold)resume();else{S.paused=true;holdOn();}
   }
   function turnPage(dir){
     if(pages()<2)return;
@@ -665,7 +709,8 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     while(t&&t!==document){if(t.getAttribute&&t.getAttribute('data-k')!=null)return parseInt(t.getAttribute('data-k'),10);t=t.parentNode;}
     return -1;
   }
-  S.hold=false;S.idle=null;S.touch=null;S.swipeAt=0;
+  S.hold=false;S.paused=false;S.idle=null;S.touch=null;S.swipeAt=0;
+  $('splay').addEventListener('click',togglePlay);
   $('sgrid').addEventListener('click',function(e){
     if(Date.now()-S.swipeAt<600)return;
     var k=cardAt(e.target);if(k<0||!S.items.length)return;
@@ -744,7 +789,10 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     var c=e.keyCode,d=c===39?1:c===37?-1:0;
     if(SCREEN!=='school'){if(d)step(d);return;}
     if(!S.items.length)return;
-    if(d){holdOn();zoom(false);moveCard(d);}
+    var tg=e.target&&e.target.tagName;
+    if((c===13||c===32)&&tg==='BUTTON')return;   // 버튼에 초점이 있으면 그 버튼이 눌리게 둔다
+    if(c===32||c===179){if(e.preventDefault)e.preventDefault();togglePlay();}   // 스페이스·재생 키 = 재생/멈춤
+    else if(d){holdOn();zoom(false);moveCard(d);}
     else if(c===38||c===40){holdOn();zoom(false);turnPage(c===40?1:-1);}
     else if(c===13){holdOn();zoom(!$('szoom').className.match(/on/));}
     else if(c===27){zoom(false);}
@@ -759,10 +807,19 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     try{if(window.matchMedia&&window.matchMedia('(display-mode: fullscreen)').matches)return true;}catch(e){}
     return window.screen&&window.innerHeight>=screen.height-1&&window.innerWidth>=screen.width-1;
   }
-  function fsShow(){$('sfs').style.display=(SCREEN==='school'&&!PREVIEW&&q.fs!=='0'&&fsReq()&&!fsFull())?'':'none';}
+  function fsExit(){var d=document;return d.exitFullscreen||d.webkitExitFullscreen||d.webkitCancelFullScreen||null;}
+  function fsShow(){
+    $('sfs').style.display=(SCREEN==='school'&&!PREVIEW&&q.fs!=='0'&&fsReq()&&!fsFull())?'':'none';
+    // 버튼으로 켠 전체 화면만 풀 수 있다 ('홈 화면에 추가'로 연 앱 모드는 브라우저가 풀 수 없음)
+    $('sexit').style.display=(SCREEN==='school'&&!PREVIEW&&fsEl()&&fsExit())?'':'none';
+  }
   $('sfs').addEventListener('click',function(){
     var f=fsReq();if(!f)return;
     try{var r=f.call(document.documentElement);if(r&&r.then)r.then(null,function(){});}catch(e){}
+  });
+  $('sexit').addEventListener('click',function(){
+    var f=fsExit();if(!f)return;
+    try{var r=f.call(document);if(r&&r.then)r.then(null,function(){});}catch(e){}
   });
   document.addEventListener('fullscreenchange',function(){fsShow();fit();});
   document.addEventListener('webkitfullscreenchange',function(){fsShow();fit();});
@@ -815,6 +872,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   function applySel(items,sel,force){ // force: 관리자 미리보기 (화면 선택과 상관없이 그림)
     var posts=(sel&&sel.posts)||{},st=((sel&&sel.settings)||{})[SCREEN]||{};
     var auto=typeof st.auto_show==='boolean'?st.auto_show:DEF_AUTO[SCREEN],out=[];
+    var apics=st.auto_pics===true;   // 새 글은 사진만 (사진 없는 글은 글자로)
     for(var i=0;i<items.length;i++){
       var it=items[i],e=posts[it.id],sc=e?screensOf(e,it):null,on;
       if(sc)on=sc.indexOf(SCREEN)>=0;else on=(it.screen===SCREEN&&auto);
@@ -825,10 +883,12 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
         for(var j=0;j<all.length;j++)if(e.images.indexOf(imgSrc(all[j]))>=0)keep.push(all[j]);
         x.images=keep;x._picked=true;
       }
+      if(!e&&apics&&(it.images||[]).length){if(SCREEN==='dept')x._layout='pics';else x._apics=true;}
       if(e){ // 관리자가 고친 제목·본문·양식 (비어 있으면 게시판 원래 글)
         if(e.title&&/\S/.test(e.title))x.title=String(e.title);
         if(e.body&&/\S/.test(e.body)){x.lines=String(e.body).replace(/\r\n?/g,'\n').split('\n');x._edited=true;}
         if(e.layout&&LAYOUTS[e.layout])x._layout=e.layout;
+        if(e.stext===true)x._stext=true;   // 학교 화면: 사진 아래에 글자도 넣기
       }
       out.push(x);
     }
@@ -839,7 +899,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   function accept(json,sel){
     if(!json)return;
     var list=applySel(json.items||[],sel);
-    var s=JSON.stringify(list.map(function(x){return [x.id,x.title,x.deadline,x.summary,(x.images||[]).map(imgSrc),x._layout||'',x._edited?x.lines:0];}))+today().getTime();
+    var s=JSON.stringify(list.map(function(x){return [x.id,x.title,x.deadline,x.summary,(x.images||[]).map(imgSrc),x._layout||'',x._edited?x.lines:0,x._stext?1:0,x._apics?1:0];}))+today().getTime();
     if(s===sig)return;
     sig=s;
     preload(list,function(ready){
@@ -902,7 +962,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
       var b=s.node.querySelector('[data-cut]');if(b){r.cut=+b.getAttribute('data-cut');r.size=+b.getAttribute('data-size');}
       var lab=s.node.querySelector('.label span');if(lab&&lab.scrollWidth>lab.clientWidth+1)r.title=true;
     }else{
-      r.kind=$('pbox').getElementsByTagName('img').length?'poster':'text';
+      r.kind=/\bmix\b/.test($('pbox').className)?'mix':$('pbox').getElementsByTagName('img').length?'poster':'text';
       var c=document.querySelector('.card .c-title'),h=document.querySelector('.tpanel h2'),tb=document.querySelector('.t-body');
       function over(e){return e&&e.scrollHeight>e.clientHeight+parseFloat(window.getComputedStyle(e).lineHeight)*0.5;} // 한 줄의 절반 이상 넘치면 잘림
       if(over(c)||over(h))r.title=true;
