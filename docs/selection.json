@@ -1,0 +1,5 @@
+{
+ "version": 1,
+ "settings": {"dept": {"auto_show": true}, "school": {"auto_show": false}},
+ "posts": {}
+}
