@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>소식 화면 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<style>
+:root{--ink:#13202E;--mute:#5E6B78;--line:#D7DDE3;--soft:#F2F4F6;--blue:#0B4F8A;--blue-soft:#E4EDF6;--amber:#F5B800;--red:#B42318}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);
+  font-family:"Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:16px;line-height:1.5;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #6AA5DA;outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 로그인·열쇠 화면 */
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--soft)}
+.gate form{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:32px}
+.gate.wide form{max-width:620px}
+.gate h1{margin:0 0 6px;font-size:24px;line-height:1.3}
+.gate p{margin:0 0 20px;color:var(--mute)}
+.gate label{display:block;margin:14px 0 6px;font-weight:600;font-size:14px}
+.gate input{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.gate input:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px var(--blue-soft)}
+.gate ol{margin:0 0 8px;padding-left:20px;color:var(--ink)}
+.gate ol li{margin:6px 0}
+.gate code{background:var(--soft);padding:1px 6px;border-radius:4px;font-size:14px}
+.err{min-height:22px;margin-top:12px;color:var(--red);font-size:14px}
+.btn{height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:600}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:disabled{opacity:.5;cursor:default}
+.btn.block{width:100%;margin-top:18px}
+.link{border:0;background:none;padding:0;color:var(--blue);font-weight:600;text-decoration:underline}
+
+/* 관리 화면 */
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+.top .in{max-width:1240px;margin:0 auto;padding:14px 24px 0}
+.row1{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.row1 h1{margin:0;font-size:22px;line-height:1.3;flex:1 1 auto}
+.row1 .meta{color:var(--mute);font-size:14px}
+.row1 a,.row1 .link{font-size:14px}
+.tabs{display:flex;gap:4px;margin-top:12px}
+.tab{height:44px;padding:0 18px;border:0;border-bottom:3px solid transparent;background:none;font-weight:700;color:var(--mute)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--blue)}
+.tab .n{margin-left:6px;font-weight:600;color:var(--mute)}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
+.bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{height:38px;padding:0 14px;border:0;border-right:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--mute)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.auto{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:14px;font-weight:600}
+.hint{margin:4px 0 18px;color:var(--mute);font-size:14px}
+
+.sw{position:relative;width:52px;height:30px;border-radius:15px;border:0;background:#C5CDD5;flex:none;transition:background .2s}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw[aria-checked=true]{background:var(--blue)}
+.sw[aria-checked=true]:after{left:25px}
+
+.list{display:grid;gap:12px}
+.post{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.post.off{background:var(--soft)}
+.post.off .ttl{color:var(--mute)}
+.post.dirty{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.info{min-width:0}
+.m{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px;color:var(--mute)}
+.m b{color:var(--ink)}
+.pill{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:700;line-height:20px}
+.pill.new{background:var(--blue-soft);color:var(--blue)}
+.pill.due{background:var(--amber);color:var(--ink)}
+.pill.over{background:#E9ECEF;color:var(--mute)}
+.pill.chg{background:#FFF3C4;color:#7A5A00}
+.ttl{display:block;margin:6px 0 0;font-size:18px;font-weight:700;line-height:1.4;color:var(--ink);text-decoration:none}
+.ttl:hover{text-decoration:underline}
+.sum{margin:4px 0 0;color:var(--mute);font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pics{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pic{position:relative;height:120px;border-radius:8px;overflow:hidden;background:#E5E9ED}
+.pic button.sel{display:block;height:120px;padding:0;border:0;background:none}
+.pic img{display:block;height:120px;width:auto;max-width:220px;object-fit:cover}
+.pic .st{position:absolute;left:6px;bottom:6px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:700;line-height:22px;background:rgba(19,32,46,.78);color:#fff}
+.pic[data-on=true]{outline:3px solid var(--blue);outline-offset:-3px}
+.pic[data-on=true] .st{background:var(--blue)}
+.pic[data-on=false] img{opacity:.35;filter:grayscale(.6)}
+.pic .zoom{position:absolute;right:6px;top:6px;width:30px;height:30px;border:0;border-radius:6px;background:rgba(255,255,255,.92);font-size:15px;line-height:30px;padding:0}
+.nopic{margin-top:12px;font-size:13px;color:var(--mute)}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px;padding-top:4px}
+.ctl span{font-size:13px;font-weight:700;color:var(--mute)}
+.ctl .sw[aria-checked=true]+span{color:var(--blue)}
+.empty{padding:48px 0;text-align:center;color:var(--mute)}
+
+.save{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line)}
+.save .in{max-width:1240px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:12px}
+.save .msg{flex:1;font-size:15px;color:var(--mute)}
+.save.dirty .msg{color:var(--ink);font-weight:700}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:7;max-width:92vw;padding:12px 18px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.toast.bad{background:var(--red)}
+.view{position:fixed;inset:0;z-index:9;background:rgba(10,16,24,.88);display:flex;align-items:center;justify-content:center;padding:24px}
+.view img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+.view button{position:absolute;right:20px;top:16px}
+
+@media (max-width:720px){
+  .post{grid-template-columns:1fr}
+  .ctl{flex-direction:row;justify-content:flex-start;min-width:0}
+  .auto{margin-left:0}
+  .pic,.pic button.sel,.pic img{height:96px}
+}
+@media (prefers-reduced-motion:reduce){.sw,.sw:after{transition:none}}
+</style>
+</head>
+<body>
+
+<!-- 1. 로그인 -->
+<div class="gate" id="vLogin">
+  <form id="fLogin" autocomplete="on">
+    <h1>소식 화면 관리</h1>
+    <p>학과·학교 스크린보드에 띄울 글과 사진을 고릅니다.</p>
+    <label for="uid">아이디</label>
+    <input id="uid" name="username" autocomplete="username" required>
+    <label for="upw">비밀번호</label>
+    <input id="upw" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary block" type="submit">로그인</button>
+    <div class="err" id="eLogin" role="alert"></div>
+  </form>
+</div>
+
+<!-- 2. 이 기기에서 처음 쓸 때: 저장 열쇠 -->
+<div class="gate wide" id="vKey" hidden>
+  <form id="fKey">
+    <h1>이 기기에서 처음 쓰시네요</h1>
+    <p>고른 내용을 GitHub 저장소에 저장하려면 <b>저장 열쇠</b>(GitHub 토큰)가 한 번 필요합니다. 이 기기 브라우저에만 암호화해 보관하고, 다음부터는 로그인만 하면 됩니다.</p>
+    <ol>
+      <li>github.com 로그인 → 오른쪽 위 프로필 → <b>Settings</b> → 맨 아래 <b>Developer settings</b></li>
+      <li><b>Personal access tokens → Fine-grained tokens → Generate new token</b></li>
+      <li>Token name: <code>screenboard-admin</code>, Expiration: 원하는 기간(예: 1년)</li>
+      <li>Repository access: <b>Only select repositories</b> → <code id="kRepo">screenboard</code></li>
+      <li>Permissions → Repository permissions → <b>Contents: Read and write</b></li>
+      <li>Generate token → 나온 <code>github_pat_…</code> 를 복사해 아래에 붙여 넣기</li>
+    </ol>
+    <label for="tok">저장 열쇠</label>
+    <input id="tok" autocomplete="off" spellcheck="false" placeholder="github_pat_..." required>
+    <button class="btn primary block" type="submit" id="bKey">확인하고 보관</button>
+    <div class="err" id="eKey" role="alert"></div>
+  </form>
+</div>
+
+<!-- 3. 관리 화면 -->
+<div id="vMain" hidden>
+  <header class="top"><div class="in">
+    <div class="row1">
+      <h1>소식 화면 관리</h1>
+      <span class="meta" id="mInfo"></span>
+      <a href="dept.html" target="_blank" rel="noopener">학과 화면 열기</a>
+      <a href="tv.html" target="_blank" rel="noopener">학교 화면 열기</a>
+      <button class="link" type="button" id="bOut">로그아웃</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-scr="dept" aria-selected="true">학과 소식<span class="n" id="nDept"></span></button>
+      <button class="tab" role="tab" data-scr="school" aria-selected="false">강원대 소식<span class="n" id="nSchool"></span></button>
+    </div>
+  </div></header>
+  <main>
+    <div class="bar">
+      <div class="seg" id="flt">
+        <button type="button" data-f="all" aria-pressed="true">전체</button>
+        <button type="button" data-f="on" aria-pressed="false">띄우는 중</button>
+        <button type="button" data-f="off" aria-pressed="false">숨김</button>
+        <button type="button" data-f="new" aria-pressed="false">아직 안 고른 글</button>
+      </div>
+      <div class="auto"><span id="autoLbl">새 글 자동으로 띄우기</span><button class="sw" role="switch" id="swAuto" aria-labelledby="autoLbl" aria-checked="false"></button></div>
+    </div>
+    <p class="hint" id="hint"></p>
+    <div class="list" id="list"></div>
+  </main>
+  <div class="save" id="saveBar"><div class="in">
+    <div class="msg" id="sMsg">바뀐 것 없음</div>
+    <button class="btn" type="button" id="bUndo" disabled>되돌리기</button>
+    <button class="btn primary" type="button" id="bSave" disabled>저장하기</button>
+  </div></div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="view" id="view" hidden><img id="viewImg" alt=""><button class="btn" type="button" id="bView">닫기</button></div>
+
+<script>
+(() => {
+'use strict';
+/* 로그인: 아이디·비밀번호는 해시 값으로만 비교한다(admin / qwer1234@).
+   실제로 저장할 수 있는 힘은 '저장 열쇠'(이 기기에만 암호화해 둔 GitHub 토큰)에 있다. */
+const LOGIN_HASH = 'f2361d8dae324ecf7a204552378e7e069f3a4f945f8403a5df9cbf6157dba05e';
+const KEY_STORE = 'sb_admin_key_v1', SESSION = 'sb_admin_session_v1';
+const SEL_PATH = 'docs/selection.json', BRANCH = 'main';
+const DEF_AUTO = {dept: true, school: false};
+const qs = new URLSearchParams(location.search);
+const REPO = qs.get('repo') || (/\.github\.io$/.test(location.hostname)
+  ? location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1]
+  : 'Lee-JaeSeo-lab/screenboard');
+const API = (qs.get('api') || 'https://api.github.com') + '/repos/' + REPO;
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+let TOKEN = null, PW = null;
+let news = null, base = null, sha = null, draft = null, scr = 'dept', flt = 'all';
+
+/* ---------- 작은 도구 ---------- */
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+const clone = o => JSON.parse(JSON.stringify(o));
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+function toast(msg, bad) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, bad ? 7000 : 4500);
+}
+function show(view) { for (const v of ['vLogin', 'vKey', 'vMain']) $(v).hidden = v !== view; }
+
+/* ---------- 저장 열쇠 암호화 보관 (비밀번호로 잠금) ---------- */
+async function aesKey(pw, salt) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256'}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function storeToken(tok, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await aesKey(pw, salt), enc.encode(tok));
+  localStorage.setItem(KEY_STORE, JSON.stringify({salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)), repo: REPO}));
+}
+async function loadToken(pw) {
+  const raw = localStorage.getItem(KEY_STORE); if (!raw) return null;
+  try {
+    const o = JSON.parse(raw); if (o.repo && o.repo !== REPO) return null;
+    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(o.iv)}, await aesKey(pw, unb64(o.salt)), unb64(o.ct));
+    return dec.decode(pt);
+  } catch (e) { return null; }
+}
+
+/* ---------- GitHub ---------- */
+async function gh(path, opt = {}) {
+  const r = await fetch(API + path, {...opt, headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + TOKEN, 'X-GitHub-Api-Version': '2022-11-28', ...(opt.headers || {})}});
+  let body = null; try { body = await r.json(); } catch (e) {}
+  return {status: r.status, body};
+}
+async function readSel() {
+  const r = await gh('/contents/' + SEL_PATH + '?ref=' + BRANCH);
+  if (r.status === 404) return {sel: {version: 1, settings: {}, posts: {}}, sha: null};
+  if (r.status !== 200) throw new Error(errText(r.status, r.body));
+  return {sel: JSON.parse(dec.decode(unb64(r.body.content))), sha: r.body.sha};
+}
+function errText(status, body) {
+  if (status === 401) return '저장 열쇠가 맞지 않거나 기한이 지났습니다. 새 열쇠를 넣어 주세요.';
+  if (status === 403) return '저장 열쇠에 쓰기 권한이 없습니다. Contents: Read and write 로 다시 만들어 주세요.';
+  if (status === 404) return '저장소(' + REPO + ')를 찾지 못했습니다. 열쇠를 만들 때 이 저장소를 골랐는지 확인해 주세요.';
+  if (status === 0) return '인터넷 연결을 확인해 주세요.';
+  return 'GitHub 오류 ' + status + (body && body.message ? ': ' + body.message : '');
+}
+
+/* ---------- 로그인 흐름 ---------- */
+$('fLogin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = $('uid').value.trim(), pw = $('upw').value;
+  const h = hex(await crypto.subtle.digest('SHA-256', enc.encode(id + ':' + pw)));
+  if (h !== LOGIN_HASH) { $('eLogin').textContent = '아이디 또는 비밀번호가 다릅니다.'; return; }
+  PW = pw; $('eLogin').textContent = '';
+  TOKEN = await loadToken(pw);
+  if (!TOKEN) { $('kRepo').textContent = REPO.split('/')[1]; show('vKey'); $('tok').focus(); return; }
+  sessionStorage.setItem(SESSION, TOKEN);
+  start();
+});
+$('fKey').addEventListener('submit', async e => {
+  e.preventDefault();
+  const tok = $('tok').value.trim(); $('bKey').disabled = true; $('eKey').textContent = '확인 중…';
+  TOKEN = tok;
+  try {
+    const r = await gh('');
+    if (r.status !== 200) throw new Error(errText(r.status, r.body));
+    await storeToken(tok, PW); sessionStorage.setItem(SESSION, tok); $('tok').value = '';
+    $('eKey').textContent = ''; start();
+  } catch (err) { TOKEN = null; $('eKey').textContent = err.message || errText(0); }
+  $('bKey').disabled = false;
+});
+$('bOut').addEventListener('click', () => {
+  if (dirtyCount() && !confirm('저장하지 않은 변경이 있습니다. 그래도 로그아웃할까요?')) return;
+  sessionStorage.removeItem(SESSION); TOKEN = null; PW = null; draft = null; $('upw').value = ''; show('vLogin');
+});
+
+/* ---------- 불러오기 ---------- */
+async function start() {
+  show('vMain'); $('list').innerHTML = '<div class="empty">불러오는 중…</div>';
+  try {
+    const [n, s] = await Promise.all([
+      fetch('data/news.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('소식 파일을 읽지 못했습니다 (' + r.status + ')'); return r.json(); }),
+      readSel()
+    ]);
+    news = n; base = s.sel; sha = s.sha;
+    base.settings = base.settings || {}; base.posts = base.posts || {};
+    draft = clone(base);
+    const t = new Date(news.generated_at || Date.now());
+    $('mInfo').textContent = '마지막 수집 ' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    render();
+  } catch (err) {
+    if (/열쇠/.test(err.message)) {
+      localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(SESSION); TOKEN = null;
+      if (PW) { show('vKey'); $('eKey').textContent = err.message; } else { show('vLogin'); $('eLogin').textContent = err.message + ' 다시 로그인해 주세요.'; }
+      return;
+    }
+    $('list').innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = err.message; $('list').appendChild(d);
+  }
+}
+
+/* ---------- 상태 계산 ---------- */
+const items = s => (news.items || []).filter(x => x.screen === s);
+const auto = s => { const v = (draft.settings[s] || {}).auto_show; return typeof v === 'boolean' ? v : DEF_AUTO[s]; };
+const srcs = it => (it.images || []).map(x => typeof x === 'string' ? x : x.src);
+function firstPortrait(it) {
+  for (const x of it.images || []) { const w = x.w || 0, h = x.h || 0; if (w && h / w >= 1.15) return x.src; }
+  return null;
+}
+function eff(it) { // 지금 화면에 어떻게 나오는지
+  const e = draft.posts[it.id];
+  const showIt = e && typeof e.show === 'boolean' ? e.show : auto(it.screen);
+  let imgs;
+  if (e && Array.isArray(e.images)) imgs = e.images.filter(s => srcs(it).includes(s));
+  else imgs = showIt ? defImgs(it) : [];   // 아직 안 고른 글: 띄울 때만 기본 사진
+  return {show: showIt, imgs, explicit: !!e};
+}
+function defImgs(it) { // 기본 사진: 학과는 전부, 학교는 첫 세로 그림(포스터)
+  if (it.screen === 'dept') return srcs(it);
+  const p = firstPortrait(it); return p ? [p] : [];
+}
+function entry(it) { // 처음 손대는 글은 지금 보이는 상태 그대로 기록한 뒤 바꾼다
+  if (!draft.posts[it.id]) { const v = eff(it); draft.posts[it.id] = {show: v.show, images: v.imgs.slice()}; }
+  const e = draft.posts[it.id]; if (!Array.isArray(e.images)) e.images = eff(it).imgs.slice();
+  return e;
+}
+const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+function postDirty(id) { return !same(base.posts[id], draft.posts[id]); }
+function dirtyCount() {
+  if (!draft) return 0;
+  const ids = new Set([...Object.keys(base.posts), ...Object.keys(draft.posts)]);
+  let n = 0; for (const id of ids) if (postDirty(id)) n++;
+  for (const s of ['dept', 'school']) if (!same((base.settings[s] || {}).auto_show, (draft.settings[s] || {}).auto_show)) n++;
+  return n;
+}
+
+/* ---------- 그리기 ---------- */
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function day(s) { const p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
+function render() {
+  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', String(t.dataset.scr === scr));
+  for (const b of $('flt').children) b.setAttribute('aria-pressed', String(b.dataset.f === flt));
+  $('swAuto').setAttribute('aria-checked', String(auto(scr)));
+  const cnt = s => { const a = items(s); return a.filter(x => eff(x).show).length + '/' + a.length; };
+  $('nDept').textContent = cnt('dept'); $('nSchool').textContent = cnt('school');
+  $('hint').textContent = scr === 'school'
+    ? '오른쪽 큰 칸에 나올 포스터를 1장 고르세요. 고르지 않으면 글 내용이 대신 나옵니다. 사진을 누르면 고르고, 한 번 더 누르면 해제됩니다.'
+    : '화면에 쓸 사진을 고르세요(여러 장 가능). 사진을 모두 끄면 공지 양식(글)로 나옵니다.';
+  const list = $('list'); list.innerHTML = '';
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const rows = items(scr).filter(it => {
+    const v = eff(it);
+    return flt === 'all' || (flt === 'on' && v.show) || (flt === 'off' && !v.show) || (flt === 'new' && !v.explicit);
+  });
+  if (!rows.length) { list.appendChild(el('div', 'empty', '해당하는 글이 없습니다.')); }
+  for (const it of rows) list.appendChild(postRow(it, today));
+  updateSave();
+}
+function postRow(it, today) {
+  const v = eff(it), row = el('article', 'post' + (v.show ? '' : ' off') + (postDirty(it.id) ? ' dirty' : ''));
+  const info = el('div', 'info'), m = el('div', 'm');
+  m.appendChild(el('b', null, it.board || ''));
+  const d = day(it.date); if (d) m.appendChild(el('span', null, (d.getMonth() + 1) + '월 ' + d.getDate() + '일'));
+  const dl = day(it.deadline);
+  if (dl) { const n = Math.round((dl - today) / 864e5); m.appendChild(el('span', 'pill ' + (n < 0 ? 'over' : 'due'), n < 0 ? '마감됨' : n === 0 ? '오늘 마감' : '마감 D-' + n)); }
+  if (!v.explicit) m.appendChild(el('span', 'pill new', v.show ? '자동 표시' : '새 글'));
+  if (postDirty(it.id)) m.appendChild(el('span', 'pill chg', '저장 전'));
+  info.appendChild(m);
+  const a = el('a', 'ttl', it.title || ''); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; info.appendChild(a);
+  if (it.summary) info.appendChild(el('p', 'sum', it.summary));
+  const all = it.images || [];
+  if (all.length) {
+    const pics = el('div', 'pics');
+    for (const x of all) {
+      const src = typeof x === 'string' ? x : x.src, on = v.imgs.includes(src);
+      const box = el('div', 'pic'); box.dataset.on = String(on);
+      const b = el('button', 'sel'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', (on ? '사용 중인 사진, 누르면 해제' : '사진 고르기'));
+      const im = el('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; b.appendChild(im);
+      b.addEventListener('click', () => pickImg(it, src));
+      box.appendChild(b);
+      box.appendChild(el('span', 'st', on ? (scr === 'school' ? '포스터' : '사용') : '안 씀'));
+      const z = el('button', 'zoom', '🔍'); z.type = 'button'; z.title = '크게 보기'; z.setAttribute('aria-label', '크게 보기');
+      z.addEventListener('click', () => { $('viewImg').src = src; $('view').hidden = false; $('bView').focus(); });
+      box.appendChild(z);
+      pics.appendChild(box);
+    }
+    info.appendChild(pics);
+  } else info.appendChild(el('div', 'nopic', '사진 없음 · ' + (scr === 'school' ? '오른쪽 칸에 글 내용이 나옵니다' : '공지 양식으로 나옵니다')));
+  row.appendChild(info);
+  const ctl = el('div', 'ctl'), sw = el('button', 'sw');
+  sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(v.show));
+  sw.setAttribute('aria-label', '화면에 띄우기: ' + (it.title || ''));
+  sw.addEventListener('click', () => {
+    const e = entry(it); e.show = !e.show;
+    if (e.show && !e.images.length) e.images = defImgs(it);  // 켤 때 사진을 아직 안 골랐으면 기본 사진
+    render();
+  });
+  ctl.appendChild(sw); ctl.appendChild(el('span', null, v.show ? '띄우는 중' : '숨김'));
+  row.appendChild(ctl);
+  return row;
+}
+function pickImg(it, src) {
+  const e = entry(it);
+  if (it.screen === 'school') e.images = e.images.includes(src) ? [] : [src];  // 포스터는 1장
+  else e.images = e.images.includes(src) ? e.images.filter(s => s !== src) : srcs(it).filter(s => s === src || e.images.includes(s));
+  if (e.images.length && !e.show) e.show = true;  // 사진을 고르면 띄우기도 켠다
+  render();
+}
+function updateSave() {
+  const n = dirtyCount();
+  $('saveBar').className = 'save' + (n ? ' dirty' : '');
+  $('sMsg').textContent = n ? '저장하지 않은 변경 ' + n + '건' : '바뀐 것 없음 · 저장하면 2~4분 뒤 화면에 반영됩니다';
+  $('bSave').disabled = !n; $('bUndo').disabled = !n;
+}
+
+/* ---------- 조작 ---------- */
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { scr = t.dataset.scr; flt = 'all'; render(); }));
+$('flt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { flt = b.dataset.f; render(); } });
+$('swAuto').addEventListener('click', () => { draft.settings[scr] = {...(draft.settings[scr] || {}), auto_show: !auto(scr)}; render(); });
+$('bUndo').addEventListener('click', () => { draft = clone(base); render(); });
+$('bView').addEventListener('click', () => { $('view').hidden = true; });
+$('view').addEventListener('click', e => { if (e.target === $('view')) $('view').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('view').hidden = true; });
+window.addEventListener('beforeunload', e => { if (dirtyCount()) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- 저장 ---------- */
+function packed(sel) { // 지금 소식 목록에 없는 글의 기록은 정리한다
+  const ids = new Set((news.items || []).map(x => x.id)), out = {};
+  for (const [k, v] of Object.entries(sel.posts)) if (ids.has(k)) out[k] = v;
+  return {version: 1, updated_at: new Date().toISOString(), settings: sel.settings, posts: out};
+}
+async function put(sel, curSha) {
+  const body = {message: '화면 선택 변경 (관리자 페이지)', branch: BRANCH, content: b64(enc.encode(JSON.stringify(packed(sel), null, 1) + '\n'))};
+  if (curSha) body.sha = curSha;
+  return gh('/contents/' + SEL_PATH, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+}
+$('bSave').addEventListener('click', async () => {
+  const btn = $('bSave'); btn.disabled = true; $('bUndo').disabled = true; $('sMsg').textContent = '저장 중…';
+  try {
+    let r = await put(draft, sha);
+    if (r.status === 409 || r.status === 422) {  // 다른 곳에서 먼저 저장했으면 최신 위에 내 변경만 얹어 다시 저장
+      const latest = await readSel(), merged = clone(latest.sel);
+      merged.settings = merged.settings || {}; merged.posts = merged.posts || {};
+      const ids = new Set([...Object.keys(base.posts), ...Object.keys(draft.posts)]);
+      for (const id of ids) if (postDirty(id)) { if (draft.posts[id]) merged.posts[id] = draft.posts[id]; else delete merged.posts[id]; }
+      for (const s of ['dept', 'school']) if (!same((base.settings[s] || {}).auto_show, (draft.settings[s] || {}).auto_show)) merged.settings[s] = draft.settings[s];
+      draft = merged; r = await put(draft, latest.sha);
+    }
+    if (r.status !== 200 && r.status !== 201) throw new Error(errText(r.status, r.body));
+    sha = r.body.content.sha; base = clone(draft);
+    render(); toast('저장했습니다. 2~4분 뒤 화면에 반영됩니다.');
+  } catch (err) {
+    updateSave(); toast(err.message || errText(0), true);
+  }
+});
+
+/* 새로 고침해도 같은 탭에서는 다시 로그인하지 않아도 되게 */
+const t = sessionStorage.getItem(SESSION);
+if (t) { TOKEN = t; start(); } else { show('vLogin'); $('uid').focus(); }
+})();
+</script>
+</body>
+</html>

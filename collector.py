@@ -539,6 +539,23 @@ def main():
             pick = [c for c in pool if c["date"] >= floor][: int(rule["min_items"])]
         chosen += pick[: int(rule["max_items"])]
 
+    # 관리자가 '띄우기'로 고른 글은 목록 첫 쪽에서 밀려나도 일정 기간 남긴다
+    site_root_ = os.path.dirname(os.path.abspath(args.out))
+    keep_ids = set()
+    try:
+        sel = json.load(open(os.path.join(site_root_, "selection.json"), encoding="utf-8"))
+        keep_ids = {k for k, v in (sel.get("posts") or {}).items() if isinstance(v, dict) and v.get("show")}
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        log("selection.json 을 읽지 못함:", e)
+    keep_floor = (today - dt.timedelta(days=int(cfg.get("keep_selected_days", 120)))).isoformat()
+    have_ids = {c["id"] for c in chosen}
+    for pid in sorted(keep_ids - have_ids):
+        cand = next((c for c in candidates if c["id"] == pid), None) or prev_by_id.get(pid)
+        if cand and cand.get("date", "") >= keep_floor:
+            chosen.append(dict(cand))
+
     # 사진·QR 파일은 저장소에 넣지 않고 Actions 보관함(cache)에 둔다. 보관함이 비면 다시 받는다.
     site_root = os.path.dirname(os.path.abspath(args.out))
 
