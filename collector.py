@@ -461,6 +461,39 @@ def save_qr(url, out_dir, stem):
     return "data/qr/" + name
 
 
+# ---------------------------------------------------------------- 관리자 선택
+def read_selected(sess, site_root):
+    """관리자가 어느 화면에든 띄우기로 고른 글 ID. 구글 시트 저장소(store.json)를 먼저, 없으면 예전 selection.json."""
+    posts = None
+    try:
+        url = (json.load(open(os.path.join(site_root, "store.json"), encoding="utf-8")).get("url") or "").strip()
+        if url:
+            r = sess.get(url, timeout=30)
+            r.raise_for_status()
+            j = r.json()
+            if j.get("ok") is not False:
+                posts = j.get("posts") or {}
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        log("구글 저장소를 읽지 못함:", e)
+    if posts is None:
+        try:
+            posts = json.load(open(os.path.join(site_root, "selection.json"), encoding="utf-8")).get("posts") or {}
+        except FileNotFoundError:
+            posts = {}
+        except Exception as e:
+            log("selection.json 을 읽지 못함:", e)
+            posts = {}
+    out = set()
+    for k, v in posts.items():
+        if not isinstance(v, dict):
+            continue
+        if v.get("screens") or v.get("show"):
+            out.add(k)
+    return out
+
+
 # ---------------------------------------------------------------- 실행
 def main():
     ap = argparse.ArgumentParser()
@@ -541,14 +574,7 @@ def main():
 
     # 관리자가 '띄우기'로 고른 글은 목록 첫 쪽에서 밀려나도 일정 기간 남긴다
     site_root_ = os.path.dirname(os.path.abspath(args.out))
-    keep_ids = set()
-    try:
-        sel = json.load(open(os.path.join(site_root_, "selection.json"), encoding="utf-8"))
-        keep_ids = {k for k, v in (sel.get("posts") or {}).items() if isinstance(v, dict) and v.get("show")}
-    except FileNotFoundError:
-        pass
-    except Exception as e:
-        log("selection.json 을 읽지 못함:", e)
+    keep_ids = read_selected(sess, site_root_)
     keep_floor = (today - dt.timedelta(days=int(cfg.get("keep_selected_days", 120)))).isoformat()
     have_ids = {c["id"] for c in chosen}
     for pid in sorted(keep_ids - have_ids):

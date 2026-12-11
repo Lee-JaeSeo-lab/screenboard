@@ -245,7 +245,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
    ?sec=12                 한 장을 보여 주는 시간(초)
    ?off=23-7               이 시간대(23시~7시)에는 화면을 검게
    ?data=data/news.json    소식 파일 위치
-   ?sel=selection.json     관리자 선택 파일 위치
+   ?sel=주소               관리자 선택을 읽을 곳 (기본: store.json 의 구글 저장소 주소)
    시험용: ?at=2 (그 장에서 멈춤), ?now=2026-12-03 (오늘 날짜 고정) */
 (function(){
   var q={};
@@ -397,7 +397,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     var left=el('div','left'),box=el('div','box');
     box.appendChild(el('div','l1',l1));
     var e2=el('div','l2');e2.appendChild(el('span',null,l2));box.appendChild(e2);
-    box.appendChild(el('div','l3',DEPT));left.appendChild(box);
+    box.appendChild(el('div','l3',it.screen==='school'?'강원대학교':DEPT));left.appendChild(box);
     var how=el('div','how'),dl=day(it.deadline),n=dl?diff(dl,today()):-1;
     function line(txt,cls){var p=el('div',cls||null);p.appendChild(el('span',null,txt));how.appendChild(p);}
     if(dl&&n>=0){
@@ -437,7 +437,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     var kind=!imgs.length?'':(imgs.length===1&&has?' one':(has?' row':' pics'));
     var base='slide d-cong'+kind,node=el('div',base);
     node.appendChild(el('div','frame'));
-    var bar=el('div','bar'),cell=el('div');cell.appendChild(el('span','a',DEPT));
+    var bar=el('div','bar'),cell=el('div');cell.appendChild(el('span','a',it.screen==='school'?'강원대학교':DEPT));
     var title=stripTag(String(it.title||'')).rest,b=el('span','b'+(title.length>34?' long':''));
     var parts=title.split(/(\[[^\]]+\]|\([^)]*학번\))/);
     for(var k=0;k<parts.length;k++){if(!parts[k])continue;b.appendChild(k%2?el('i',null,parts[k]):document.createTextNode(parts[k]));}
@@ -479,6 +479,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     if(/장학/.test(b))return '#1F7A4D';
     if(/행사/.test(b))return '#7A3FB0';
     if(/캠퍼스/.test(b))return '#0E7C86';
+    if(/학과/.test(b))return '#B4462B';
     return '#4F5D6B';
   }
   function tagsFor(it){
@@ -633,19 +634,26 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     }
     if(left===0)end();else setTimeout(end,12000); // 사진이 늦으면 글만으로 먼저 보여 줌
   }
-  /* 관리자 페이지에서 고른 내용(selection.json)을 적용한다
-     - 글마다 show(띄우기)와 images(쓸 사진 주소 목록)를 저장
-     - 고르지 않은 새 글은 화면별 '새 글 자동 표시' 설정을 따른다 (기본: 학과 표시, 학교 숨김) */
-  var DEF_AUTO={dept:true,school:false}, SEL=null, NEWS=null;
+  /* 관리자 페이지에서 고른 내용을 적용한다 (구글 시트 저장소 또는 예전 selection.json)
+     - 글마다 screens(띄울 화면: dept/school)와 images(쓸 사진 주소)
+     - 고르지 않은 새 글은 '새 글 자동 표시' 설정을 따른다 (기본: 학과 켜짐, 학교 꺼짐)
+     - 강원대 글을 학과 화면에, 학과 글을 학교 화면에 띄울 수도 있다 */
+  var DEF_AUTO={dept:true,school:false}, SEL=null, NEWS=null, STORE=null, SELKEY='sb_sel_cache_v2';
   function imgSrc(x){return typeof x==='string'?x:(x&&x.src);}
+  function screensOf(e,it){
+    if(e.screens&&e.screens.length!==undefined)return e.screens;
+    if(typeof e.show==='boolean')return e.show?[it.screen]:[];   // 예전 형식
+    return null;
+  }
   function applySel(items,sel){
     var posts=(sel&&sel.posts)||{},st=((sel&&sel.settings)||{})[SCREEN]||{};
     var auto=typeof st.auto_show==='boolean'?st.auto_show:DEF_AUTO[SCREEN],out=[];
     for(var i=0;i<items.length;i++){
-      var it=items[i],e=posts[it.id],show=(e&&typeof e.show==='boolean')?e.show:auto;
-      if(!show)continue;
+      var it=items[i],e=posts[it.id],sc=e?screensOf(e,it):null,on;
+      if(sc)on=sc.indexOf(SCREEN)>=0;else on=(it.screen===SCREEN&&auto);
+      if(!on)continue;
       var x={};for(var k in it)if(Object.prototype.hasOwnProperty.call(it,k))x[k]=it[k];
-      if(e&&e.images&&e.images.length!==undefined){
+      if(sc&&e.images&&e.images.length!==undefined){
         var keep=[],all=it.images||[];
         for(var j=0;j<all.length;j++)if(e.images.indexOf(imgSrc(all[j]))>=0)keep.push(all[j]);
         x.images=keep;x._picked=true;
@@ -657,9 +665,8 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   }
   function busy(){return SCREEN==='school'?S.items.length>0:slides.length>0;}
   function accept(json,sel){
-    var all=(json&&json.items)||[],mine=[];
-    for(var i=0;i<all.length;i++)if(all[i].screen===SCREEN)mine.push(all[i]);
-    var list=applySel(mine,sel);
+    if(!json)return;
+    var list=applySel(json.items||[],sel);
     var s=JSON.stringify(list.map(function(x){return [x.id,x.title,x.deadline,x.summary,(x.images||[]).map(imgSrc)];}))+today().getTime();
     if(s===sig)return;
     sig=s;
@@ -672,7 +679,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   function fail(){
     if(busy())return; // 이미 보여 주는 소식이 있으면 그대로 둔다
     if(window.SAMPLE)accept(window.SAMPLE,window.SAMPLE_SEL||null);
-    else{message('소식을 불러오지 못했습니다. 1분 뒤 다시 시도합니다.');setTimeout(load,60000);}
+    else{message('소식을 불러오지 못했습니다. 1분 뒤 다시 시도합니다.');setTimeout(loadNews,60000);}
   }
   function getJSON(url,ok,bad){
     var x=new XMLHttpRequest();
@@ -687,17 +694,35 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
       x.send();
     }catch(e){bad(0);}
   }
-  function load(){
+  function cacheSel(v){try{localStorage.setItem(SELKEY,JSON.stringify(v));}catch(e){}}
+  function cachedSel(){try{return JSON.parse(localStorage.getItem(SELKEY)||'null');}catch(e){return null;}}
+  function loadSel(done){
+    var src=q.sel||STORE||'selection.json';
+    getJSON(src,function(v){
+      if(v&&v.ok===false){SEL=SEL||cachedSel();}else{SEL=v;cacheSel(v);}
+      if(done)done();else accept(NEWS,SEL);
+    },function(status){
+      if(status===404&&!STORE&&!q.sel)SEL=null;else SEL=SEL||cachedSel();   // 저장소를 못 읽으면 마지막 선택 유지
+      if(done)done();else accept(NEWS,SEL);
+    });
+  }
+  function loadNews(){
     if(window.SAMPLE_ONLY){accept(window.SAMPLE,window.SAMPLE_SEL||null);return;}
-    getJSON(DATA,function(news){
-      NEWS=news;
-      getJSON(q.sel||'selection.json',function(sel){SEL=sel;accept(NEWS,SEL);},
-        function(status){if(status===404)SEL=null;accept(NEWS,SEL);}); // 못 읽으면 마지막으로 읽은 선택 유지
-    },fail);
+    getJSON(DATA,function(news){NEWS=news;accept(NEWS,SEL);},fail);
+  }
+  function startLoading(){
+    if(window.SAMPLE_ONLY){loadNews();return;}
+    var started=false;
+    function go(){
+      if(started)return;started=true;
+      loadSel(function(){loadNews();});
+      setInterval(loadNews,5*60*1000);
+      setInterval(function(){loadSel();},2*60*1000);
+    }
+    getJSON('store.json',function(cfg){STORE=(cfg&&cfg.url||'').replace(/^\s+|\s+$/g,'')||null;go();},function(){go();});
   }
   message('소식을 불러오는 중입니다');
-  load();
-  setInterval(load,5*60*1000);
+  startLoading();
 })();
 </script>
 </body>

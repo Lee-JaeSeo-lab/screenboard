@@ -86,9 +86,10 @@ main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
 .pic[data-on=false] img{opacity:.35;filter:grayscale(.6)}
 .pic .zoom{position:absolute;right:6px;top:6px;width:30px;height:30px;border:0;border-radius:6px;background:rgba(255,255,255,.92);font-size:15px;line-height:30px;padding:0}
 .nopic{margin-top:12px;font-size:13px;color:var(--mute)}
-.ctl{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px;padding-top:4px}
-.ctl span{font-size:13px;font-weight:700;color:var(--mute)}
+.ctl{display:grid;grid-template-columns:auto auto;gap:10px 10px;align-items:center;min-width:150px;padding-top:4px}
+.ctl span{font-size:14px;font-weight:700;color:var(--mute)}
 .ctl .sw[aria-checked=true]+span{color:var(--blue)}
+.ctl .cap{grid-column:1/3;font-size:12px;font-weight:600;color:var(--mute)}
 .empty{padding:48px 0;text-align:center;color:var(--mute)}
 
 .save{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line)}
@@ -103,17 +104,17 @@ main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
 
 @media (max-width:720px){
   .post{grid-template-columns:1fr}
-  .ctl{flex-direction:row;justify-content:flex-start;min-width:0}
+  .ctl{grid-template-columns:auto auto auto auto;justify-content:start;min-width:0}
+  .ctl .cap{grid-column:1/5}
   .auto{margin-left:0}
   .pic,.pic button.sel,.pic img{height:96px}
 }
 @media (prefers-reduced-motion:reduce){.sw,.sw:after{transition:none}}
 </style>
-</head>
 <body>
 
-<!-- 1. 로그인 -->
-<div class="gate" id="vLogin">
+<!-- 로그인 -->
+<div class="gate" id="vLogin" hidden>
   <form id="fLogin" autocomplete="on">
     <h1>소식 화면 관리</h1>
     <p>학과·학교 스크린보드에 띄울 글과 사진을 고릅니다.</p>
@@ -121,32 +122,26 @@ main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
     <input id="uid" name="username" autocomplete="username" required>
     <label for="upw">비밀번호</label>
     <input id="upw" name="password" type="password" autocomplete="current-password" required>
-    <button class="btn primary block" type="submit">로그인</button>
+    <button class="btn primary block" type="submit" id="bLogin">로그인</button>
     <div class="err" id="eLogin" role="alert"></div>
   </form>
 </div>
 
-<!-- 2. 이 기기에서 처음 쓸 때: 저장 열쇠 -->
-<div class="gate wide" id="vKey" hidden>
-  <form id="fKey">
-    <h1>이 기기에서 처음 쓰시네요</h1>
-    <p>고른 내용을 GitHub 저장소에 저장하려면 <b>저장 열쇠</b>(GitHub 토큰)가 한 번 필요합니다. 이 기기 브라우저에만 암호화해 보관하고, 다음부터는 로그인만 하면 됩니다.</p>
+<!-- 저장소가 아직 연결되지 않았을 때 -->
+<div class="gate wide" id="vSetup" hidden>
+  <form onsubmit="return false">
+    <h1>저장소가 아직 연결되지 않았습니다</h1>
+    <p>관리자 페이지에서 고른 내용은 구글 시트에 저장됩니다. 처음 한 번 아래를 해 주세요. 자세한 순서는 저장소의 <code>google/설치방법.md</code>에 있습니다.</p>
     <ol>
-      <li>github.com 로그인 → 오른쪽 위 프로필 → <b>Settings</b> → 맨 아래 <b>Developer settings</b></li>
-      <li><b>Personal access tokens → Fine-grained tokens → Generate new token</b></li>
-      <li>Token name: <code>screenboard-admin</code>, Expiration: 원하는 기간(예: 1년)</li>
-      <li>Repository access: <b>Only select repositories</b> → <code id="kRepo">screenboard</code></li>
-      <li>Permissions → Repository permissions → <b>Contents: Read and write</b></li>
-      <li>Generate token → 나온 <code>github_pat_…</code> 를 복사해 아래에 붙여 넣기</li>
+      <li>구글 시트를 새로 만들고 <b>확장 프로그램 → Apps Script</b>에 <code>google/Code.gs</code> 내용을 붙여 넣기</li>
+      <li><b>배포 → 새 배포 → 웹 앱</b>(실행: 나, 액세스: 모든 사용자)으로 배포하고 주소 복사</li>
+      <li>GitHub 저장소의 <code>docs/store.json</code>에서 <code>"url"</code> 값에 그 주소를 넣고 저장</li>
     </ol>
-    <label for="tok">저장 열쇠</label>
-    <input id="tok" autocomplete="off" spellcheck="false" placeholder="github_pat_..." required>
-    <button class="btn primary block" type="submit" id="bKey">확인하고 보관</button>
-    <div class="err" id="eKey" role="alert"></div>
+    <div class="err" id="eSetup" role="alert"></div>
   </form>
 </div>
 
-<!-- 3. 관리 화면 -->
+<!-- 관리 화면 -->
 <div id="vMain" hidden>
   <header class="top"><div class="in">
     <div class="row1">
@@ -154,11 +149,11 @@ main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
       <span class="meta" id="mInfo"></span>
       <a href="dept.html" target="_blank" rel="noopener">학과 화면 열기</a>
       <a href="tv.html" target="_blank" rel="noopener">학교 화면 열기</a>
-      <button class="link" type="button" id="bOut">로그아웃</button>
+      <button class="link" type="button" id="bOut" hidden>로그아웃</button>
     </div>
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-scr="dept" aria-selected="true">학과 소식<span class="n" id="nDept"></span></button>
-      <button class="tab" role="tab" data-scr="school" aria-selected="false">강원대 소식<span class="n" id="nSchool"></span></button>
+      <button class="tab" role="tab" data-src="dept" aria-selected="true">학과 게시판 글<span class="n" id="nDept"></span></button>
+      <button class="tab" role="tab" data-src="school" aria-selected="false">강원대 게시판 글<span class="n" id="nSchool"></span></button>
     </div>
   </div></header>
   <main>
@@ -166,10 +161,10 @@ main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
       <div class="seg" id="flt">
         <button type="button" data-f="all" aria-pressed="true">전체</button>
         <button type="button" data-f="on" aria-pressed="false">띄우는 중</button>
-        <button type="button" data-f="off" aria-pressed="false">숨김</button>
+        <button type="button" data-f="off" aria-pressed="false">안 띄움</button>
         <button type="button" data-f="new" aria-pressed="false">아직 안 고른 글</button>
       </div>
-      <div class="auto"><span id="autoLbl">새 글 자동으로 띄우기</span><button class="sw" role="switch" id="swAuto" aria-labelledby="autoLbl" aria-checked="false"></button></div>
+      <div class="auto"><span id="autoLbl"></span><button class="sw" role="switch" id="swAuto" aria-labelledby="autoLbl" aria-checked="false"></button></div>
     </div>
     <p class="hint" id="hint"></p>
     <div class="list" id="list"></div>
@@ -187,285 +182,233 @@ main{max-width:1240px;margin:0 auto;padding:20px 24px 120px}
 <script>
 (() => {
 'use strict';
-/* 로그인: 아이디·비밀번호는 해시 값으로만 비교한다(admin / qwer1234@).
-   실제로 저장할 수 있는 힘은 '저장 열쇠'(이 기기에만 암호화해 둔 GitHub 토큰)에 있다. */
-const LOGIN_HASH = 'f2361d8dae324ecf7a204552378e7e069f3a4f945f8403a5df9cbf6157dba05e';
-const KEY_STORE = 'sb_admin_key_v1', SESSION = 'sb_admin_session_v1';
-const SEL_PATH = 'docs/selection.json', BRANCH = 'main';
+/* 고른 내용은 구글 시트(Apps Script 웹 앱)에 저장한다. 주소는 store.json 에 있다.
+   비밀번호는 구글 쪽에서 확인한다(시트 '설정'에서 바꾸거나 비울 수 있음). */
+const CREDS = 'sb_admin_creds_v2';
+const SCR_NAME = {dept: '학과 화면', school: '학교 화면'};
+const SRC_NAME = {dept: '학과 게시판', school: '강원대 게시판'};
 const DEF_AUTO = {dept: true, school: false};
-const qs = new URLSearchParams(location.search);
-const REPO = qs.get('repo') || (/\.github\.io$/.test(location.hostname)
-  ? location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1]
-  : 'Lee-JaeSeo-lab/screenboard');
-const API = (qs.get('api') || 'https://api.github.com') + '/repos/' + REPO;
 const $ = id => document.getElementById(id);
-const enc = new TextEncoder(), dec = new TextDecoder();
-
-let TOKEN = null, PW = null;
-let news = null, base = null, sha = null, draft = null, scr = 'dept', flt = 'all';
+let STORE = null, creds = null;
+let news = null, base = null, draft = null, src = 'dept', flt = 'all';
 
 /* ---------- 작은 도구 ---------- */
-const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
-const unb64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
 const clone = o => JSON.parse(JSON.stringify(o));
-const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
 function toast(msg, bad) {
   const t = $('toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, bad ? 7000 : 4500);
 }
-function show(view) { for (const v of ['vLogin', 'vKey', 'vMain']) $(v).hidden = v !== view; }
+function show(view) { for (const v of ['vLogin', 'vSetup', 'vMain']) $(v).hidden = v !== view; }
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function day(s) { const p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
 
-/* ---------- 저장 열쇠 암호화 보관 (비밀번호로 잠금) ---------- */
-async function aesKey(pw, salt) {
-  const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256'}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+/* ---------- 구글 저장소 ---------- */
+async function storeGet() {
+  const r = await fetch(STORE + (STORE.includes('?') ? '&' : '?') + 't=' + Date.now());
+  const j = await r.json();
+  if (!j.ok) throw new Error('저장소 오류: ' + (j.error || r.status));
+  return j;
 }
-async function storeToken(tok, pw) {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await aesKey(pw, salt), enc.encode(tok));
-  localStorage.setItem(KEY_STORE, JSON.stringify({salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)), repo: REPO}));
+async function storePost(body) {  // text/plain 으로 보내야 브라우저가 사전 확인 없이 바로 보낸다
+  const r = await fetch(STORE, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
+  return r.json();
 }
-async function loadToken(pw) {
-  const raw = localStorage.getItem(KEY_STORE); if (!raw) return null;
+function norm(st) {
+  st.settings = st.settings || {}; st.posts = st.posts || {};
+  for (const s of ['dept', 'school']) if (!st.settings[s]) st.settings[s] = {};
+  return {settings: st.settings, posts: st.posts};
+}
+
+/* ---------- 시작 ---------- */
+async function boot() {
   try {
-    const o = JSON.parse(raw); if (o.repo && o.repo !== REPO) return null;
-    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(o.iv)}, await aesKey(pw, unb64(o.salt)), unb64(o.ct));
-    return dec.decode(pt);
-  } catch (e) { return null; }
+    const cfg = await fetch('store.json?t=' + Date.now()).then(r => r.ok ? r.json() : {});
+    STORE = (cfg && cfg.url || '').trim();
+  } catch (e) { STORE = ''; }
+  if (!STORE) { show('vSetup'); return; }
+  let st;
+  try { st = await storeGet(); }
+  catch (err) { show('vSetup'); $('eSetup').textContent = '저장소에 연결하지 못했습니다: ' + err.message; return; }
+  if (st.auth) {
+    try { creds = JSON.parse(sessionStorage.getItem(CREDS) || 'null'); } catch (e) { creds = null; }
+    if (!creds) { show('vLogin'); $('uid').focus(); return; }
+    $('bOut').hidden = false;
+  }
+  start(st);
 }
-
-/* ---------- GitHub ---------- */
-async function gh(path, opt = {}) {
-  const r = await fetch(API + path, {...opt, headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + TOKEN, 'X-GitHub-Api-Version': '2022-11-28', ...(opt.headers || {})}});
-  let body = null; try { body = await r.json(); } catch (e) {}
-  return {status: r.status, body};
-}
-async function readSel() {
-  const r = await gh('/contents/' + SEL_PATH + '?ref=' + BRANCH);
-  if (r.status === 404) return {sel: {version: 1, settings: {}, posts: {}}, sha: null};
-  if (r.status !== 200) throw new Error(errText(r.status, r.body));
-  return {sel: JSON.parse(dec.decode(unb64(r.body.content))), sha: r.body.sha};
-}
-function errText(status, body) {
-  if (status === 401) return '저장 열쇠가 맞지 않거나 기한이 지났습니다. 새 열쇠를 넣어 주세요.';
-  if (status === 403) return '저장 열쇠에 쓰기 권한이 없습니다. Contents: Read and write 로 다시 만들어 주세요.';
-  if (status === 404) return '저장소(' + REPO + ')를 찾지 못했습니다. 열쇠를 만들 때 이 저장소를 골랐는지 확인해 주세요.';
-  if (status === 0) return '인터넷 연결을 확인해 주세요.';
-  return 'GitHub 오류 ' + status + (body && body.message ? ': ' + body.message : '');
-}
-
-/* ---------- 로그인 흐름 ---------- */
 $('fLogin').addEventListener('submit', async e => {
   e.preventDefault();
-  const id = $('uid').value.trim(), pw = $('upw').value;
-  const h = hex(await crypto.subtle.digest('SHA-256', enc.encode(id + ':' + pw)));
-  if (h !== LOGIN_HASH) { $('eLogin').textContent = '아이디 또는 비밀번호가 다릅니다.'; return; }
-  PW = pw; $('eLogin').textContent = '';
-  TOKEN = await loadToken(pw);
-  if (!TOKEN) { $('kRepo').textContent = REPO.split('/')[1]; show('vKey'); $('tok').focus(); return; }
-  sessionStorage.setItem(SESSION, TOKEN);
-  start();
-});
-$('fKey').addEventListener('submit', async e => {
-  e.preventDefault();
-  const tok = $('tok').value.trim(); $('bKey').disabled = true; $('eKey').textContent = '확인 중…';
-  TOKEN = tok;
+  const c = {id: $('uid').value.trim(), pw: $('upw').value};
+  $('bLogin').disabled = true; $('eLogin').textContent = '확인 중…';
   try {
-    const r = await gh('');
-    if (r.status !== 200) throw new Error(errText(r.status, r.body));
-    await storeToken(tok, PW); sessionStorage.setItem(SESSION, tok); $('tok').value = '';
-    $('eKey').textContent = ''; start();
-  } catch (err) { TOKEN = null; $('eKey').textContent = err.message || errText(0); }
-  $('bKey').disabled = false;
+    const r = await storePost({action: 'login', ...c});
+    if (!r.ok) { $('eLogin').textContent = r.error === 'auth' ? '아이디 또는 비밀번호가 다릅니다.' : '저장소 오류: ' + r.error; }
+    else { creds = c; sessionStorage.setItem(CREDS, JSON.stringify(c)); $('eLogin').textContent = ''; $('bOut').hidden = false; start(await storeGet()); }
+  } catch (err) { $('eLogin').textContent = '연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'; }
+  $('bLogin').disabled = false;
 });
 $('bOut').addEventListener('click', () => {
   if (dirtyCount() && !confirm('저장하지 않은 변경이 있습니다. 그래도 로그아웃할까요?')) return;
-  sessionStorage.removeItem(SESSION); TOKEN = null; PW = null; draft = null; $('upw').value = ''; show('vLogin');
+  sessionStorage.removeItem(CREDS); creds = null; draft = null; $('upw').value = ''; show('vLogin');
 });
-
-/* ---------- 불러오기 ---------- */
-async function start() {
+async function start(st) {
   show('vMain'); $('list').innerHTML = '<div class="empty">불러오는 중…</div>';
   try {
-    const [n, s] = await Promise.all([
-      fetch('data/news.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('소식 파일을 읽지 못했습니다 (' + r.status + ')'); return r.json(); }),
-      readSel()
-    ]);
-    news = n; base = s.sel; sha = s.sha;
-    base.settings = base.settings || {}; base.posts = base.posts || {};
-    draft = clone(base);
+    news = await fetch('data/news.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('소식 파일을 읽지 못했습니다 (' + r.status + ')'); return r.json(); });
+    base = norm(st); draft = clone(base);
     const t = new Date(news.generated_at || Date.now());
     $('mInfo').textContent = '마지막 수집 ' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
     render();
-  } catch (err) {
-    if (/열쇠/.test(err.message)) {
-      localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(SESSION); TOKEN = null;
-      if (PW) { show('vKey'); $('eKey').textContent = err.message; } else { show('vLogin'); $('eLogin').textContent = err.message + ' 다시 로그인해 주세요.'; }
-      return;
-    }
-    $('list').innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = err.message; $('list').appendChild(d);
-  }
+  } catch (err) { $('list').innerHTML = ''; $('list').appendChild(el('div', 'empty', err.message)); }
 }
 
-/* ---------- 상태 계산 ---------- */
+/* ---------- 상태 계산 (화면 쪽 규칙과 같게) ---------- */
 const items = s => (news.items || []).filter(x => x.screen === s);
 const auto = s => { const v = (draft.settings[s] || {}).auto_show; return typeof v === 'boolean' ? v : DEF_AUTO[s]; };
 const srcs = it => (it.images || []).map(x => typeof x === 'string' ? x : x.src);
-function firstPortrait(it) {
-  for (const x of it.images || []) { const w = x.w || 0, h = x.h || 0; if (w && h / w >= 1.15) return x.src; }
-  return null;
-}
-function eff(it) { // 지금 화면에 어떻게 나오는지
-  const e = draft.posts[it.id];
-  const showIt = e && typeof e.show === 'boolean' ? e.show : auto(it.screen);
-  let imgs;
-  if (e && Array.isArray(e.images)) imgs = e.images.filter(s => srcs(it).includes(s));
-  else imgs = showIt ? defImgs(it) : [];   // 아직 안 고른 글: 띄울 때만 기본 사진
-  return {show: showIt, imgs, explicit: !!e};
-}
-function defImgs(it) { // 기본 사진: 학과는 전부, 학교는 첫 세로 그림(포스터)
+function defImgs(it) { // 기본 사진: 학과 글은 전부, 강원대 글은 첫 세로 그림(포스터)
   if (it.screen === 'dept') return srcs(it);
-  const p = firstPortrait(it); return p ? [p] : [];
+  for (const x of it.images || []) if (x.w && x.h / x.w >= 1.15) return [x.src];
+  return [];
 }
-function entry(it) { // 처음 손대는 글은 지금 보이는 상태 그대로 기록한 뒤 바꾼다
-  if (!draft.posts[it.id]) { const v = eff(it); draft.posts[it.id] = {show: v.show, images: v.imgs.slice()}; }
-  const e = draft.posts[it.id]; if (!Array.isArray(e.images)) e.images = eff(it).imgs.slice();
+function eff(it) {
+  const e = draft.posts[it.id];
+  if (e) return {screens: (e.screens || []).slice(), imgs: (e.images || []).filter(s => srcs(it).includes(s)), explicit: true};
+  const on = auto(it.screen);
+  return {screens: on ? [it.screen] : [], imgs: on ? defImgs(it) : [], explicit: false};
+}
+function entry(it) { // 처음 손대는 글은 지금 상태를 그대로 적은 뒤 바꾼다
+  if (!draft.posts[it.id]) { const v = eff(it); draft.posts[it.id] = {screens: v.screens, images: v.imgs}; }
+  const e = draft.posts[it.id]; e.screens = e.screens || []; e.images = e.images || [];
   return e;
 }
-const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
-function postDirty(id) { return !same(base.posts[id], draft.posts[id]); }
+const postDirty = id => !same(base.posts[id], draft.posts[id]);
 function dirtyCount() {
   if (!draft) return 0;
-  const ids = new Set([...Object.keys(base.posts), ...Object.keys(draft.posts)]);
-  let n = 0; for (const id of ids) if (postDirty(id)) n++;
-  for (const s of ['dept', 'school']) if (!same((base.settings[s] || {}).auto_show, (draft.settings[s] || {}).auto_show)) n++;
+  let n = 0;
+  for (const id of new Set([...Object.keys(base.posts), ...Object.keys(draft.posts)])) if (postDirty(id)) n++;
+  for (const s of ['dept', 'school']) if (!same(base.settings[s].auto_show, draft.settings[s].auto_show)) n++;
   return n;
 }
 
 /* ---------- 그리기 ---------- */
-function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-function day(s) { const p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
 function render() {
-  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', String(t.dataset.scr === scr));
+  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', String(t.dataset.src === src));
   for (const b of $('flt').children) b.setAttribute('aria-pressed', String(b.dataset.f === flt));
-  $('swAuto').setAttribute('aria-checked', String(auto(scr)));
-  const cnt = s => { const a = items(s); return a.filter(x => eff(x).show).length + '/' + a.length; };
+  $('autoLbl').textContent = '새 글을 ' + SCR_NAME[src] + '에 자동으로 띄우기';
+  $('swAuto').setAttribute('aria-checked', String(auto(src)));
+  const cnt = s => { const a = items(s); return a.filter(x => eff(x).screens.length).length + '/' + a.length; };
   $('nDept').textContent = cnt('dept'); $('nSchool').textContent = cnt('school');
-  $('hint').textContent = scr === 'school'
-    ? '오른쪽 큰 칸에 나올 포스터를 1장 고르세요. 고르지 않으면 글 내용이 대신 나옵니다. 사진을 누르면 고르고, 한 번 더 누르면 해제됩니다.'
-    : '화면에 쓸 사진을 고르세요(여러 장 가능). 사진을 모두 끄면 공지 양식(글)로 나옵니다.';
+  $('hint').textContent = (src === 'school'
+    ? '강원대 글은 포스터를 1장 고르세요. 학교 화면 오른쪽 큰 칸에 나오고, 고르지 않으면 글 내용이 대신 나옵니다.'
+    : '학과 글은 쓸 사진을 여러 장 고를 수 있습니다. 사진을 모두 끄면 공지 양식(글)으로 나옵니다.')
+    + ' 글마다 어느 화면에 띄울지 오른쪽 스위치로 정합니다.';
   const list = $('list'); list.innerHTML = '';
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const rows = items(scr).filter(it => {
-    const v = eff(it);
-    return flt === 'all' || (flt === 'on' && v.show) || (flt === 'off' && !v.show) || (flt === 'new' && !v.explicit);
+  const rows = items(src).filter(it => {
+    const v = eff(it), on = v.screens.length > 0;
+    return flt === 'all' || (flt === 'on' && on) || (flt === 'off' && !on) || (flt === 'new' && !v.explicit);
   });
-  if (!rows.length) { list.appendChild(el('div', 'empty', '해당하는 글이 없습니다.')); }
+  if (!rows.length) list.appendChild(el('div', 'empty', '해당하는 글이 없습니다.'));
   for (const it of rows) list.appendChild(postRow(it, today));
   updateSave();
 }
 function postRow(it, today) {
-  const v = eff(it), row = el('article', 'post' + (v.show ? '' : ' off') + (postDirty(it.id) ? ' dirty' : ''));
+  const v = eff(it), on = v.screens.length > 0;
+  const row = el('article', 'post' + (on ? '' : ' off') + (postDirty(it.id) ? ' dirty' : ''));
   const info = el('div', 'info'), m = el('div', 'm');
   m.appendChild(el('b', null, it.board || ''));
   const d = day(it.date); if (d) m.appendChild(el('span', null, (d.getMonth() + 1) + '월 ' + d.getDate() + '일'));
   const dl = day(it.deadline);
   if (dl) { const n = Math.round((dl - today) / 864e5); m.appendChild(el('span', 'pill ' + (n < 0 ? 'over' : 'due'), n < 0 ? '마감됨' : n === 0 ? '오늘 마감' : '마감 D-' + n)); }
-  if (!v.explicit) m.appendChild(el('span', 'pill new', v.show ? '자동 표시' : '새 글'));
+  if (!v.explicit) m.appendChild(el('span', 'pill new', on ? '자동 표시' : '새 글'));
   if (postDirty(it.id)) m.appendChild(el('span', 'pill chg', '저장 전'));
   info.appendChild(m);
   const a = el('a', 'ttl', it.title || ''); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; info.appendChild(a);
   if (it.summary) info.appendChild(el('p', 'sum', it.summary));
-  const all = it.images || [];
+  const all = srcs(it);
   if (all.length) {
     const pics = el('div', 'pics');
-    for (const x of all) {
-      const src = typeof x === 'string' ? x : x.src, on = v.imgs.includes(src);
-      const box = el('div', 'pic'); box.dataset.on = String(on);
-      const b = el('button', 'sel'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', (on ? '사용 중인 사진, 누르면 해제' : '사진 고르기'));
-      const im = el('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; b.appendChild(im);
-      b.addEventListener('click', () => pickImg(it, src));
+    for (const s of all) {
+      const sel = v.imgs.includes(s), box = el('div', 'pic'); box.dataset.on = String(sel);
+      const b = el('button', 'sel'); b.type = 'button'; b.setAttribute('aria-pressed', String(sel));
+      b.setAttribute('aria-label', sel ? '쓰는 사진, 누르면 빼기' : '이 사진 쓰기');
+      const im = el('img'); im.src = s; im.alt = ''; im.loading = 'lazy'; b.appendChild(im);
+      b.addEventListener('click', () => pickImg(it, s));
       box.appendChild(b);
-      box.appendChild(el('span', 'st', on ? (scr === 'school' ? '포스터' : '사용') : '안 씀'));
+      box.appendChild(el('span', 'st', sel ? (it.screen === 'school' ? '포스터' : '사용') : '안 씀'));
       const z = el('button', 'zoom', '🔍'); z.type = 'button'; z.title = '크게 보기'; z.setAttribute('aria-label', '크게 보기');
-      z.addEventListener('click', () => { $('viewImg').src = src; $('view').hidden = false; $('bView').focus(); });
-      box.appendChild(z);
-      pics.appendChild(box);
+      z.addEventListener('click', () => { $('viewImg').src = s; $('view').hidden = false; $('bView').focus(); });
+      box.appendChild(z); pics.appendChild(box);
     }
     info.appendChild(pics);
-  } else info.appendChild(el('div', 'nopic', '사진 없음 · ' + (scr === 'school' ? '오른쪽 칸에 글 내용이 나옵니다' : '공지 양식으로 나옵니다')));
+  } else info.appendChild(el('div', 'nopic', '사진 없음 · 글 내용으로 나옵니다'));
   row.appendChild(info);
-  const ctl = el('div', 'ctl'), sw = el('button', 'sw');
-  sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(v.show));
-  sw.setAttribute('aria-label', '화면에 띄우기: ' + (it.title || ''));
-  sw.addEventListener('click', () => {
-    const e = entry(it); e.show = !e.show;
-    if (e.show && !e.images.length) e.images = defImgs(it);  // 켤 때 사진을 아직 안 골랐으면 기본 사진
-    render();
-  });
-  ctl.appendChild(sw); ctl.appendChild(el('span', null, v.show ? '띄우는 중' : '숨김'));
+  const ctl = el('div', 'ctl');
+  ctl.appendChild(el('span', 'cap', '어느 화면에 띄울까요'));
+  for (const s of ['dept', 'school']) {
+    const sw = el('button', 'sw'), onS = v.screens.includes(s);
+    sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(onS));
+    sw.setAttribute('aria-label', SCR_NAME[s] + '에 띄우기: ' + (it.title || ''));
+    sw.addEventListener('click', () => toggleScreen(it, s));
+    ctl.appendChild(sw); ctl.appendChild(el('span', null, SCR_NAME[s]));
+  }
   row.appendChild(ctl);
   return row;
 }
-function pickImg(it, src) {
+function toggleScreen(it, s) {
   const e = entry(it);
-  if (it.screen === 'school') e.images = e.images.includes(src) ? [] : [src];  // 포스터는 1장
-  else e.images = e.images.includes(src) ? e.images.filter(s => s !== src) : srcs(it).filter(s => s === src || e.images.includes(s));
-  if (e.images.length && !e.show) e.show = true;  // 사진을 고르면 띄우기도 켠다
+  if (e.screens.includes(s)) e.screens = e.screens.filter(x => x !== s);
+  else { e.screens = ['dept', 'school'].filter(x => x === s || e.screens.includes(x)); if (!e.images.length) e.images = defImgs(it); }
+  render();
+}
+function pickImg(it, s) {
+  const e = entry(it);
+  if (it.screen === 'school') e.images = e.images.includes(s) ? [] : [s];   // 포스터는 1장
+  else e.images = e.images.includes(s) ? e.images.filter(x => x !== s) : srcs(it).filter(x => x === s || e.images.includes(x));
+  if (e.images.length && !e.screens.length) e.screens = [it.screen];          // 사진을 고르면 원래 화면에 띄우기
   render();
 }
 function updateSave() {
   const n = dirtyCount();
   $('saveBar').className = 'save' + (n ? ' dirty' : '');
-  $('sMsg').textContent = n ? '저장하지 않은 변경 ' + n + '건' : '바뀐 것 없음 · 저장하면 2~4분 뒤 화면에 반영됩니다';
+  $('sMsg').textContent = n ? '저장하지 않은 변경 ' + n + '건' : '바뀐 것 없음 · 저장하면 2분 안에 화면에 반영됩니다';
   $('bSave').disabled = !n; $('bUndo').disabled = !n;
 }
 
 /* ---------- 조작 ---------- */
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { scr = t.dataset.scr; flt = 'all'; render(); }));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { src = t.dataset.src; flt = 'all'; render(); }));
 $('flt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { flt = b.dataset.f; render(); } });
-$('swAuto').addEventListener('click', () => { draft.settings[scr] = {...(draft.settings[scr] || {}), auto_show: !auto(scr)}; render(); });
+$('swAuto').addEventListener('click', () => { draft.settings[src] = {...draft.settings[src], auto_show: !auto(src)}; render(); });
 $('bUndo').addEventListener('click', () => { draft = clone(base); render(); });
 $('bView').addEventListener('click', () => { $('view').hidden = true; });
 $('view').addEventListener('click', e => { if (e.target === $('view')) $('view').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('view').hidden = true; });
 window.addEventListener('beforeunload', e => { if (dirtyCount()) { e.preventDefault(); e.returnValue = ''; } });
 
-/* ---------- 저장 ---------- */
-function packed(sel) { // 지금 소식 목록에 없는 글의 기록은 정리한다
-  const ids = new Set((news.items || []).map(x => x.id)), out = {};
-  for (const [k, v] of Object.entries(sel.posts)) if (ids.has(k)) out[k] = v;
-  return {version: 1, updated_at: new Date().toISOString(), settings: sel.settings, posts: out};
-}
-async function put(sel, curSha) {
-  const body = {message: '화면 선택 변경 (관리자 페이지)', branch: BRANCH, content: b64(enc.encode(JSON.stringify(packed(sel), null, 1) + '\n'))};
-  if (curSha) body.sha = curSha;
-  return gh('/contents/' + SEL_PATH, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-}
+/* ---------- 저장: 바뀐 글만 보낸다 (여러 사람이 동시에 고쳐도 서로 덮어쓰지 않게) ---------- */
 $('bSave').addEventListener('click', async () => {
-  const btn = $('bSave'); btn.disabled = true; $('bUndo').disabled = true; $('sMsg').textContent = '저장 중…';
-  try {
-    let r = await put(draft, sha);
-    if (r.status === 409 || r.status === 422) {  // 다른 곳에서 먼저 저장했으면 최신 위에 내 변경만 얹어 다시 저장
-      const latest = await readSel(), merged = clone(latest.sel);
-      merged.settings = merged.settings || {}; merged.posts = merged.posts || {};
-      const ids = new Set([...Object.keys(base.posts), ...Object.keys(draft.posts)]);
-      for (const id of ids) if (postDirty(id)) { if (draft.posts[id]) merged.posts[id] = draft.posts[id]; else delete merged.posts[id]; }
-      for (const s of ['dept', 'school']) if (!same((base.settings[s] || {}).auto_show, (draft.settings[s] || {}).auto_show)) merged.settings[s] = draft.settings[s];
-      draft = merged; r = await put(draft, latest.sha);
-    }
-    if (r.status !== 200 && r.status !== 201) throw new Error(errText(r.status, r.body));
-    sha = r.body.content.sha; base = clone(draft);
-    render(); toast('저장했습니다. 2~4분 뒤 화면에 반영됩니다.');
-  } catch (err) {
-    updateSave(); toast(err.message || errText(0), true);
+  $('bSave').disabled = true; $('bUndo').disabled = true; $('sMsg').textContent = '저장 중…';
+  const ids = new Set((news.items || []).map(x => x.id)), posts = {}, settings = {};
+  const title = id => ((news.items || []).find(x => x.id === id) || {}).title || '';
+  for (const id of new Set([...Object.keys(base.posts), ...Object.keys(draft.posts)])) {
+    if (!ids.has(id)) { posts[id] = null; continue; }               // 소식 목록에서 빠진 글의 기록은 정리
+    if (postDirty(id)) posts[id] = draft.posts[id] ? {...draft.posts[id], title: title(id)} : null;
   }
+  for (const s of ['dept', 'school']) if (!same(base.settings[s].auto_show, draft.settings[s].auto_show)) settings[s] = {auto_show: auto(s)};
+  try {
+    const r = await storePost({action: 'save', ...(creds || {}), changes: {posts, settings}});
+    if (!r.ok) {
+      if (r.error === 'auth') { sessionStorage.removeItem(CREDS); creds = null; show('vLogin'); $('eLogin').textContent = '비밀번호가 바뀌었습니다. 다시 로그인해 주세요. (고른 내용은 저장되지 않았습니다)'; return; }
+      throw new Error('저장소 오류: ' + r.error);
+    }
+    base = norm(r); draft = clone(base); render();
+    toast('저장했습니다. 2분 안에 화면에 반영됩니다.');
+  } catch (err) { updateSave(); toast(err.message.startsWith('저장소') ? err.message : '저장하지 못했습니다. 인터넷 연결을 확인해 주세요.', true); }
 });
 
-/* 새로 고침해도 같은 탭에서는 다시 로그인하지 않아도 되게 */
-const t = sessionStorage.getItem(SESSION);
-if (t) { TOKEN = t; start(); } else { show('vLogin'); $('uid').focus(); }
+boot();
 })();
 </script>
 </body>
