@@ -135,6 +135,11 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
 .d-note .body .more{color:#555;margin-top:.5em}
 .d-note .poster{position:absolute;left:772px;top:150px;width:1116px;height:890px}
 
+/* 사진만: 관리자가 글자를 뺀 글. 사진 비율을 그대로 두고 화면을 채운다 */
+.d-pics{background:#E8CF9B url(assets/weave.jpg) 0 0/246px 246px}
+.d-pics .wall{position:absolute;left:40px;top:40px;width:1840px;height:1000px}
+.d-pics .ph{border:8px solid #fff;box-shadow:0 8px 22px rgba(60,40,10,.28)}
+
 /* 경축 */
 .d-cong{background:#fff}
 .d-cong .frame{position:absolute;left:15px;top:13px;width:1889px;height:1049px;border:3px solid #29A3FF}
@@ -153,6 +158,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
 .d-cong .txt p.c1{color:#1E02EE}
 .d-cong .txt p.c3{color:#00B0F0}
 .d-cong .txt .more{color:#555}
+.d-cong .txt p.sp{margin:0;height:.7em}
 .d-cong.one .txt{width:1300px}
 .d-cong .side{position:absolute;left:1470px;top:360px;width:370px;height:520px}
 .d-cong.row .txt{height:300px;text-align:center}
@@ -167,11 +173,18 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
 #stage.school .sch{display:block}
 .sch-head{position:absolute;left:56px;top:0;width:1140px;height:112px}
 .sch-head h1{position:absolute;left:0;top:32px;margin:0;font-size:44px;line-height:52px;font-weight:800;letter-spacing:-.02em}
-.sch-meta{position:absolute;right:0;top:40px;line-height:40px;font-size:28px;font-weight:500;color:#5B6875;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sch-meta{position:absolute;right:0;top:32px;line-height:48px;font-size:28px;font-weight:500;color:#5B6875;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sch-meta span+span{margin-left:28px}
+.snav{display:inline-block;vertical-align:top}
+.sbtn{display:inline-block;vertical-align:top;height:48px;min-width:56px;margin:0;padding:0;border:1px solid #C9D2DB;border-radius:10px;
+  background:#fff;color:#13202E;font:inherit;font-size:30px;line-height:44px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sbtn:active{background:#E3EAF2}
+#spage{display:inline-block;min-width:118px;text-align:center}
+#sfs{margin-left:24px;padding:0 18px;font-size:24px;background:#13202E;border-color:#13202E;color:#fff}
+#sfs:active{background:#2A3B4D}
 .sch-grid{position:absolute;left:56px;top:122px;width:1140px;height:928px}
 .card{position:absolute;width:558px;height:217px;padding:22px 26px;background:#fff;border:1px solid #D4DBE2;border-radius:14px;
-  transition:background-color .35s,border-color .35s,color .35s}
+  transition:background-color .35s,border-color .35s,color .35s;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .card.on{background:#0B4F8A;border-color:#0B4F8A;color:#fff}
 .c-meta{height:30px;line-height:30px;font-size:24px;white-space:nowrap;overflow:hidden}
 .c-board{font-weight:700}
@@ -202,6 +215,17 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
 .t-facts b{float:left;width:100px;font-weight:700;color:#F5B800}
 .t-facts span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-left:100px;color:#E6EDF4}
 .t-sum{margin:32px 0 0;font-size:28px;line-height:1.55;color:#B4C2D0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+.t-body{margin-top:32px;overflow:hidden;font-size:28px;line-height:1.55;color:#C9D5E1}
+.t-body p{margin:0}
+.t-body p.gap{margin-top:.6em}
+.t-body .more{color:#8FA3B8;margin-top:.4em}
+.pbox.zoomable{cursor:zoom-in}
+.szoom{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:5;background:rgba(8,14,22,.95);display:none;cursor:zoom-out}
+.szoom.on{display:block}
+.szoom img{position:absolute;left:40px;top:30px;width:1840px;height:990px;object-fit:contain}
+.szoom .zx{position:absolute;right:28px;top:24px;width:88px;height:88px;border:0;border-radius:44px;padding:0;
+  background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:52px;line-height:84px;cursor:pointer}
+.szoom .zh{position:absolute;left:0;top:1032px;width:100%;text-align:center;font-size:24px;line-height:32px;color:#8FA3B8}
 .sfoot{position:absolute;left:34px;top:912px;width:616px;height:168px}
 .pbar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
 .pbar i{display:block;width:0;height:100%;background:#F5B800}
@@ -222,13 +246,14 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   <div class="top"><div class="name" id="name"></div><div class="clock" id="clock"></div></div>
   <div class="slides" id="slides"></div>
   <div class="sch" id="sch">
-    <div class="sch-head"><h1>강원대학교 소식</h1><div class="sch-meta"><span id="spage"></span><span id="sclock"></span></div></div>
+    <div class="sch-head"><h1>강원대학교 소식</h1><div class="sch-meta"><span class="snav" id="snav"><button class="sbtn" type="button" id="sprev" aria-label="이전 쪽">‹</button><span id="spage"></span><button class="sbtn" type="button" id="snext" aria-label="다음 쪽">›</button></span><span id="sclock"></span><button class="sbtn" type="button" id="sfs">전체 화면</button></div></div>
     <div class="sch-grid" id="sgrid"></div>
     <div class="side">
       <div class="pbox" id="pbox"></div>
       <div class="sfoot" id="sfoot"><div class="pbar"><i id="pbar"></i></div>
         <div class="qtxt">원문 보기<span>휴대폰 카메라로 QR을 비추세요</span></div><img class="sqr" id="sqr" alt=""></div>
     </div>
+    <div class="szoom" id="szoom"></div>
   </div>
   <div class="msg" id="msg"></div>
   <div class="bottom">
@@ -246,7 +271,10 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
    ?off=23-7               이 시간대(23시~7시)에는 화면을 검게
    ?data=data/news.json    소식 파일 위치
    ?sel=주소               관리자 선택을 읽을 곳 (기본: store.json 의 구글 저장소 주소)
-   시험용: ?at=2 (그 장에서 멈춤), ?now=2026-12-03 (오늘 날짜 고정) */
+   ?hold=60                학교 화면을 손으로 만진 뒤 자동 넘김을 다시 시작하기까지(초)
+   ?fs=0                   학교 화면의 '전체 화면' 버튼 숨기기
+   시험용: ?at=2 (그 장에서 멈춤), ?now=2026-12-03 (오늘 날짜 고정)
+   관리자 미리보기용: ?preview=1 (소식을 직접 읽지 않고 관리자 페이지가 보내 준 글 하나만 그림) */
 (function(){
   var q={};
   location.search.replace(/[?&]([^=&]+)=([^&]*)/g,function(_,k,v){q[k]=decodeURIComponent(v);});
@@ -254,7 +282,9 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   var NAMES={dept:'전자반도체공학부 소식',school:'강원대학교 소식'};
   var SEC=Math.max(5,parseFloat(q.sec)||12);
   var DATA=q.data||'data/news.json';
-  var FREEZE=q.at!=null?parseInt(q.at,10):null;
+  var PREVIEW=!!q.preview;
+  var FREEZE=q.at!=null?parseInt(q.at,10):(PREVIEW?0:null);
+  var HOLD=Math.max(10,parseFloat(q.hold)||60);
   var WEEK=['일','월','화','수','목','금','토'];
   var boot=Date.now(), sig='', slides=[], cur=-1, timer=null, imgTimer=null, pending=null;
 
@@ -294,7 +324,8 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
       var dark=a>b?(hh>=a||hh<b):(hh>=a&&hh<b);
       $('night').style.display=dark?'block':'none';
     }
-    if(d.getHours()===4&&d.getMinutes()===0&&Date.now()-boot>3600000)location.reload(); // 하루 한 번 새로 고침
+    // 하루 한 번 새로 고침 (전체 화면일 때는 새로 고치면 전체 화면이 풀리므로 건너뜀)
+    if(!PREVIEW&&!fsEl()&&d.getHours()===4&&d.getMinutes()===0&&Date.now()-boot>3600000)location.reload();
   }
   tick();setInterval(tick,15000);
 
@@ -376,12 +407,46 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     for(i=0;i<f.length;i++)out.push('• '+f[i][0]+' : '+f[i][1]);
     return out;
   }
-  function shrink(box,min,note){ // 넘치면 글자를 줄이고, 그래도 넘치면 뒤를 자른다
-    var size=parseFloat(window.getComputedStyle(box).fontSize);
+  function shrink(box,min,note){ // 넘치면 글자를 줄이고, 그래도 넘치면 뒤를 자른다 (관리자 미리보기에 알리려고 기록)
+    var size=parseFloat(window.getComputedStyle(box).fontSize),cut=0;
     while(box.scrollHeight>box.clientHeight+1&&size>min){size-=2;box.style.fontSize=size+'px';}
-    if(box.scrollHeight<=box.clientHeight+1)return;
-    var more=el('p','more',note);box.appendChild(more);
-    while(box.scrollHeight>box.clientHeight+1&&box.children.length>2)box.removeChild(box.children[box.children.length-2]);
+    if(box.scrollHeight>box.clientHeight+1){
+      var more=el('p','more',note);box.appendChild(more);
+      while(box.scrollHeight>box.clientHeight+1&&box.children.length>2){box.removeChild(box.children[box.children.length-2]);cut++;}
+    }
+    box.setAttribute('data-size',size);box.setAttribute('data-cut',cut);
+  }
+  function justify(imgs,W,H,g){ // 사진 비율을 그대로 두고, 줄 나누기를 모두 시험해 가장 크게 채우는 배치를 고른다
+    var n=Math.min(imgs.length,5),best=null,mask,i,r,k;
+    for(mask=0;mask<(1<<(n-1));mask++){
+      var rows=[],row=[imgs[0]];
+      for(i=1;i<n;i++){if(mask&(1<<(i-1))){rows.push(row);row=[];}row.push(imgs[i]);}
+      rows.push(row);
+      if(rows.length>3)continue;
+      var hs=[],sum=0;
+      for(r=0;r<rows.length;r++){
+        var a=0;for(k=0;k<rows[r].length;k++)a+=rows[r][k].w/rows[r][k].h;
+        rows[r].a=a;hs.push((W-g*(rows[r].length-1))/a);sum+=hs[r];
+      }
+      var sc=Math.min(1,(H-g*(rows.length-1))/sum),area=0;
+      for(r=0;r<rows.length;r++)area+=rows[r].a*hs[r]*hs[r]*sc*sc;
+      if(!best||area>best.area)best={rows:rows,hs:hs,s:sc,area:area};
+    }
+    var out=[],tot=0;
+    for(r=0;r<best.rows.length;r++)tot+=best.hs[r]*best.s;
+    var y=(H-tot-g*(best.rows.length-1))/2;
+    for(r=0;r<best.rows.length;r++){
+      var R=best.rows[r],h=best.hs[r]*best.s,x=(W-(R.a*h+g*(R.length-1)))/2;
+      for(k=0;k<R.length;k++){var w=R[k].w/R[k].h*h;out.push([Math.round(x),Math.round(y),Math.round(w),Math.round(h)]);x+=w+g;}
+      y+=h+g;
+    }
+    return out;
+  }
+  function deptPics(it,imgs){ // 사진만 (글자 없음)
+    var node=el('div','slide d-pics'),wl=el('div','wall'),rs=justify(imgs,1840,1000,24);
+    for(var i=0;i<rs.length;i++)wl.appendChild(photo(imgs[i].src,rs[i]));
+    node.appendChild(wl);
+    return {node:node,base:'slide d-pics',dur:Math.max(SEC,15)};
   }
   function deptPhoto(it,imgs){
     var node=el('div','slide d-photo'),b=el('img','banner');b.src='assets/banner.jpg';b.alt=DEPT+' 사진전';node.appendChild(b);
@@ -424,9 +489,11 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
       var ps=el('div','poster');ps.appendChild(photo(imgs[0].src,[0,0,1116,890],true));node.appendChild(ps);
       return {node:node,base:'slide d-note',dur:Math.max(SEC,15),fit:fitLeft};
     }
-    for(var i=0;i<lines.length;i++){
-      var s=lines[i],sec=/^[■□◆◇▶▷●○◎\[<【]/.test(s)||/[:：]$/.test(s);
-      body.appendChild(el('p',sec?'sec':(i===0?'gap':null),s));
+    for(var i=0,shown=0,gap=false;i<lines.length;i++){
+      var s=String(lines[i]);
+      if(!/\S/.test(s)){gap=true;continue;}   // 빈 줄은 문단 사이 간격
+      var sec=/^[■□◆◇▶▷●○◎\[<【]/.test(s)||/[:：]$/.test(s);
+      body.appendChild(el('p',sec?'sec':((shown===0||gap)?'gap':null),s));shown++;gap=false;
     }
     node.appendChild(body);
     return {node:node,base:'slide d-note',dur:lines.length>4?Math.max(SEC,20):SEC,
@@ -447,7 +514,10 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     var txt=null;
     if(has){
       txt=el('div','txt');
-      for(var i=0;i<lines.length;i++)txt.appendChild(el('p',i===0?'c1':(i===2?'c3':null),lines[i]));
+      for(var i=0,shown=0;i<lines.length;i++){
+        if(!/\S/.test(lines[i])){if(shown)txt.appendChild(el('p','sp'));continue;}
+        txt.appendChild(el('p',shown===0?'c1':(shown===2?'c3':null),lines[i]));shown++;
+      }
       node.appendChild(txt);
     }
     if(imgs.length===1&&has){var sd=el('div','side');sd.appendChild(photo(imgs[0].src,[0,0,370,520],true));node.appendChild(sd);}
@@ -460,9 +530,13 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
       fit:txt?function(){shrink(txt,24,'… 이하 내용은 게시글 참고');}:null};
   }
   function makeDept(it){
-    var imgs=it._imgs||[],title=String(it.title||''),s;
+    var imgs=it._imgs||[],title=String(it.title||''),s,lay=it._layout||'';
     var cheer=/수상|선정|합격|우승|입상|표창|당선/.test(title)&&!/모집|신청|안내\s*$|공고/.test(title);
-    if(cheer)s=deptCong(it,imgs);
+    if(lay==='pics'&&imgs.length)s=deptPics(it,imgs);          // 관리자가 고른 양식이 먼저
+    else if(lay==='cong')s=deptCong(it,imgs);
+    else if(lay==='photo'&&imgs.length)s=deptPhoto(it,imgs);
+    else if(lay==='note')s=deptNote(it,imgs);
+    else if(cheer)s=deptCong(it,imgs);
     else if(imgs.length&&(it.board_key==='dept-news'||/소식/.test(it.board||'')||imgs.length>1))s=deptPhoto(it,imgs);
     else s=deptNote(it,imgs);
     s.title=title;s.imgs=[];s.counter=null;
@@ -502,6 +576,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     for(var i=0;i<ts.length;i++)tg.appendChild(el('span','tag '+ts[i][0],ts[i][1]));
     c.appendChild(tg);
     c.style.left=((k%2)*(CW+GX))+'px';c.style.top=(Math.floor(k/2)*(CH+GY))+'px';
+    c.setAttribute('data-k',k);
     return c;
   }
   function renderPage(){
@@ -509,6 +584,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     var from=S.page*PER,n=Math.min(PER,S.items.length-from);
     for(var k=0;k<n;k++){var c=makeCard(S.items[from+k],k);g.appendChild(c);S.cards.push(c);}
     $('spage').textContent=pages()>1?(S.page+1)+' / '+pages()+'쪽':'';
+    $('snav').style.display=pages()>1?'':'none';
   }
   function posterOf(it){
     var a=it._imgs||[];if(!a.length)return null;
@@ -518,16 +594,27 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   }
   function renderSide(it){
     var box=$('pbox');box.innerHTML='';
-    var p=posterOf(it);
+    var p=posterOf(it),tb=null;
+    box.className='pbox'+(p?' zoomable':'');
     if(p){var im=el('img');im.src=p.src;im.alt='';box.appendChild(im);}
     else{
       var tp=el('div','tpanel'),d=day(it.date);
       tp.appendChild(el('div','t-board',(it.board||'')+(d?'  ·  '+(d.getMonth()+1)+'월 '+d.getDate()+'일':'')));
       tp.appendChild(el('h2',null,String(it.title||'')));
-      var f=it.facts||[];
-      if(f.length){var ul=el('ul','t-facts');for(var i=0;i<f.length&&i<4;i++){var li=el('li');li.appendChild(el('b',null,f[i][0]));li.appendChild(el('span',null,f[i][1]));ul.appendChild(li);}tp.appendChild(ul);}
-      if(it.summary)tp.appendChild(el('p','t-sum',it.summary));
+      if(it._edited){ // 관리자가 고친 본문은 그대로 보여 준다
+        tb=el('div','t-body');
+        for(var j=0,shown=0,gap=false;j<it.lines.length;j++){
+          var s=String(it.lines[j]);if(!/\S/.test(s)){gap=true;continue;}
+          tb.appendChild(el('p',(gap&&shown)?'gap':null,s));shown++;gap=false;
+        }
+        tp.appendChild(tb);
+      }else{
+        var f=it.facts||[];
+        if(f.length){var ul=el('ul','t-facts');for(var i=0;i<f.length&&i<4;i++){var li=el('li');li.appendChild(el('b',null,f[i][0]));li.appendChild(el('span',null,f[i][1]));ul.appendChild(li);}tp.appendChild(ul);}
+        if(it.summary)tp.appendChild(el('p','t-sum',it.summary));
+      }
       box.appendChild(tp);
+      if(tb){tb.style.height=Math.max(120,872-tb.offsetTop-12)+'px';shrink(tb,20,'… 이하 내용은 원문 참고');}
     }
     var qr=safe(it.qr),q=$('sqr'),ft=$('sfoot');
     if(qr){q.src=qr;q.style.display='';ft.querySelector('.qtxt').style.display='';}
@@ -540,6 +627,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     clearTimeout(S.timer);
     var bar=$('pbar');bar.style.transition='none';bar.style.width='0';
     if(FREEZE!=null){bar.style.width='35%';return;}
+    if(S.hold)return;   // 누가 만지는 중이면 자동 넘김을 쉰다
     void bar.offsetWidth;bar.style.transition='width '+SEC+'s linear';bar.style.width='100%';
     S.timer=setTimeout(function(){moveCard(1);},SEC*1000);
   }
@@ -551,8 +639,52 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     else if(S.cur<0){S.page=(S.page-1+pages())%pages();renderPage();S.cur=S.cards.length-1;}
     focusCard(S.cur);
   }
+  /* 터치·클릭: 카드를 누르면 그 글, 같은 카드를 다시 누르거나 포스터를 누르면 크게.
+     쪽은 화살표 버튼이나 격자를 옆으로 밀어서 넘긴다. 만진 뒤 HOLD초 동안 아무도 안 만지면 자동 넘김을 다시 시작한다. */
+  function curItem(){return S.items[S.page*PER+S.cur];}
+  function holdOn(){
+    S.hold=true;clearTimeout(S.timer);clearTimeout(S.idle);
+    var bar=$('pbar');bar.style.transition='none';bar.style.width='0';
+    if(FREEZE!=null)return;
+    S.idle=setTimeout(function(){S.hold=false;zoom(false);if(S.items.length)focusCard(S.cur);},HOLD*1000);
+  }
+  function turnPage(dir){
+    if(pages()<2)return;
+    S.page=(S.page+dir+pages())%pages();renderPage();S.cur=0;focusCard(0);
+  }
+  function zoom(on){
+    var z=$('szoom'),it=curItem(),p=on&&it?posterOf(it):null;
+    z.innerHTML='';z.className='szoom';
+    if(!p)return;
+    var im=el('img');im.src=p.src;im.alt='';z.appendChild(im);
+    var x=el('button','zx','×');x.type='button';x.setAttribute('aria-label','닫기');z.appendChild(x);
+    z.appendChild(el('div','zh','화면을 누르면 닫힙니다'));
+    z.className='szoom on';
+  }
+  function cardAt(t){
+    while(t&&t!==document){if(t.getAttribute&&t.getAttribute('data-k')!=null)return parseInt(t.getAttribute('data-k'),10);t=t.parentNode;}
+    return -1;
+  }
+  S.hold=false;S.idle=null;S.touch=null;S.swipeAt=0;
+  $('sgrid').addEventListener('click',function(e){
+    if(Date.now()-S.swipeAt<600)return;
+    var k=cardAt(e.target);if(k<0||!S.items.length)return;
+    holdOn();
+    if(k===S.cur)zoom(true);else{S.cur=k;focusCard(k);}
+  });
+  $('pbox').addEventListener('click',function(){if(!S.items.length)return;holdOn();zoom(true);});
+  $('szoom').addEventListener('click',function(){zoom(false);holdOn();});
+  $('sprev').addEventListener('click',function(){holdOn();turnPage(-1);});
+  $('snext').addEventListener('click',function(){holdOn();turnPage(1);});
+  $('sgrid').addEventListener('touchstart',function(e){var t=e.touches&&e.touches[0];S.touch=t?{x:t.clientX,y:t.clientY}:null;},false);
+  $('sgrid').addEventListener('touchend',function(e){
+    var t=e.changedTouches&&e.changedTouches[0],a=S.touch;S.touch=null;if(!t||!a)return;
+    var dx=t.clientX-a.x,dy=t.clientY-a.y;
+    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){S.swipeAt=Date.now();holdOn();turnPage(dx<0?1:-1);}
+  },false);
+
   function schoolBuild(list){
-    clearTimeout(S.timer);S.items=list;S.page=0;S.cur=0;
+    clearTimeout(S.timer);zoom(false);S.items=list;S.page=0;S.cur=0;
     if(!list.length){$('sgrid').innerHTML='';$('pbox').innerHTML='';$('spage').textContent='';$('sfoot').style.display='none';
       message('표시할 소식이 없습니다');return;}
     $('sfoot').style.display='';message('');
@@ -608,10 +740,44 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     if(pending){var p=pending;pending=null;build(p);return;}
     show(cur+(dir||1));
   }
-  document.addEventListener('keydown',function(e){ // 리모컨·키보드 좌우 키로 넘기기
-    var d=e.keyCode===39?1:e.keyCode===37?-1:0;if(!d)return;
-    if(SCREEN==='school'){if(S.items.length)moveCard(d);}else step(d);
+  document.addEventListener('keydown',function(e){ // 리모컨·키보드: 좌우 = 한 장, 위아래 = 한 쪽(학교), 확인 = 크게(학교)
+    var c=e.keyCode,d=c===39?1:c===37?-1:0;
+    if(SCREEN!=='school'){if(d)step(d);return;}
+    if(!S.items.length)return;
+    if(d){holdOn();zoom(false);moveCard(d);}
+    else if(c===38||c===40){holdOn();zoom(false);turnPage(c===40?1:-1);}
+    else if(c===13){holdOn();zoom(!$('szoom').className.match(/on/));}
+    else if(c===27){zoom(false);}
   });
+
+  /* 전체 화면 버튼 (학교 화면): 안드로이드 터치스크린에서 주소창 없이 띄우기.
+     이미 전체 화면이거나 '홈 화면에 추가'로 연 앱이면 버튼을 숨긴다. */
+  function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null;}
+  function fsReq(){var d=document.documentElement;return d.requestFullscreen||d.webkitRequestFullscreen||d.webkitRequestFullScreen||null;}
+  function fsFull(){
+    if(fsEl())return true;
+    try{if(window.matchMedia&&window.matchMedia('(display-mode: fullscreen)').matches)return true;}catch(e){}
+    return window.screen&&window.innerHeight>=screen.height-1&&window.innerWidth>=screen.width-1;
+  }
+  function fsShow(){$('sfs').style.display=(SCREEN==='school'&&!PREVIEW&&q.fs!=='0'&&fsReq()&&!fsFull())?'':'none';}
+  $('sfs').addEventListener('click',function(){
+    var f=fsReq();if(!f)return;
+    try{var r=f.call(document.documentElement);if(r&&r.then)r.then(null,function(){});}catch(e){}
+  });
+  document.addEventListener('fullscreenchange',function(){fsShow();fit();});
+  document.addEventListener('webkitfullscreenchange',function(){fsShow();fit();});
+  window.addEventListener('resize',fsShow);
+  fsShow();
+
+  /* 화면 꺼짐 막기 (지원하는 브라우저만. 안 되면 기기 설정에서 화면 꺼짐 시간을 '안 함'으로) */
+  function wake(){
+    if(PREVIEW||!navigator.wakeLock||document.visibilityState!=='visible')return;
+    try{navigator.wakeLock.request('screen').then(function(){},function(){});}catch(e){}
+  }
+  document.addEventListener('visibilitychange',wake);wake();
+  if(SCREEN==='school'&&!PREVIEW){ // 크롬 '홈 화면에 추가'로 아이콘을 만들면 주소창 없이 전체 화면으로 열린다
+    var mf=document.createElement('link');mf.rel='manifest';mf.href='tv.webmanifest';document.head.appendChild(mf);
+  }
 
   /* ---------- 소식 불러오기 ---------- */
   function preload(list,done){
@@ -645,18 +811,24 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     if(typeof e.show==='boolean')return e.show?[it.screen]:[];   // 예전 형식
     return null;
   }
-  function applySel(items,sel){
+  var LAYOUTS={note:1,photo:1,cong:1,pics:1};
+  function applySel(items,sel,force){ // force: 관리자 미리보기 (화면 선택과 상관없이 그림)
     var posts=(sel&&sel.posts)||{},st=((sel&&sel.settings)||{})[SCREEN]||{};
     var auto=typeof st.auto_show==='boolean'?st.auto_show:DEF_AUTO[SCREEN],out=[];
     for(var i=0;i<items.length;i++){
       var it=items[i],e=posts[it.id],sc=e?screensOf(e,it):null,on;
       if(sc)on=sc.indexOf(SCREEN)>=0;else on=(it.screen===SCREEN&&auto);
-      if(!on)continue;
+      if(!on&&!force)continue;
       var x={};for(var k in it)if(Object.prototype.hasOwnProperty.call(it,k))x[k]=it[k];
       if(sc&&e.images&&e.images.length!==undefined){
         var keep=[],all=it.images||[];
         for(var j=0;j<all.length;j++)if(e.images.indexOf(imgSrc(all[j]))>=0)keep.push(all[j]);
         x.images=keep;x._picked=true;
+      }
+      if(e){ // 관리자가 고친 제목·본문·양식 (비어 있으면 게시판 원래 글)
+        if(e.title&&/\S/.test(e.title))x.title=String(e.title);
+        if(e.body&&/\S/.test(e.body)){x.lines=String(e.body).replace(/\r\n?/g,'\n').split('\n');x._edited=true;}
+        if(e.layout&&LAYOUTS[e.layout])x._layout=e.layout;
       }
       out.push(x);
     }
@@ -667,7 +839,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   function accept(json,sel){
     if(!json)return;
     var list=applySel(json.items||[],sel);
-    var s=JSON.stringify(list.map(function(x){return [x.id,x.title,x.deadline,x.summary,(x.images||[]).map(imgSrc)];}))+today().getTime();
+    var s=JSON.stringify(list.map(function(x){return [x.id,x.title,x.deadline,x.summary,(x.images||[]).map(imgSrc),x._layout||'',x._edited?x.lines:0];}))+today().getTime();
     if(s===sig)return;
     sig=s;
     preload(list,function(ready){
@@ -721,8 +893,40 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
     }
     getJSON('store.json',function(cfg){STORE=(cfg&&cfg.url||'').replace(/^\s+|\s+$/g,'')||null;go();},function(){go();});
   }
-  message('소식을 불러오는 중입니다');
-  startLoading();
+  /* 관리자 미리보기: 관리자 페이지가 보내 준 글 하나를 실제 화면 규칙대로 그리고, 잘린 곳을 알려 준다 */
+  function report(){
+    var r={kind:'',cut:0,size:0,title:false,poster:false};
+    if(SCREEN==='dept'){
+      var s=slides[0];if(!s)return r;
+      r.kind=s.base.replace('slide ','');r.poster=!!s.node.querySelector('.poster');
+      var b=s.node.querySelector('[data-cut]');if(b){r.cut=+b.getAttribute('data-cut');r.size=+b.getAttribute('data-size');}
+      var lab=s.node.querySelector('.label span');if(lab&&lab.scrollWidth>lab.clientWidth+1)r.title=true;
+    }else{
+      r.kind=$('pbox').getElementsByTagName('img').length?'poster':'text';
+      var c=document.querySelector('.card .c-title'),h=document.querySelector('.tpanel h2'),tb=document.querySelector('.t-body');
+      function over(e){return e&&e.scrollHeight>e.clientHeight+parseFloat(window.getComputedStyle(e).lineHeight)*0.5;} // 한 줄의 절반 이상 넘치면 잘림
+      if(over(c)||over(h))r.title=true;
+      if(tb){r.cut=+tb.getAttribute('data-cut')||0;r.size=+tb.getAttribute('data-size')||0;}
+    }
+    return r;
+  }
+  if(PREVIEW){
+    message('');
+    window.addEventListener('message',function(ev){
+      if(ev.origin!==location.origin)return;
+      var d=ev.data||{};if(d.type!=='sb-preview'||!d.item)return;
+      var sel={posts:{}};sel.posts[d.item.id]=d.entry||null;
+      preload(applySel([d.item],sel,true),function(ready){
+        for(var i=0;i<ready.length;i++)ready[i]._imgs.sort(function(a,b){return a.o-b.o;});
+        function go(){build(ready);setTimeout(function(){parent.postMessage({type:'sb-preview-done',seq:d.seq,report:report()},location.origin);},80);}
+        if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go,go);else go();
+      });
+    });
+    parent.postMessage({type:'sb-preview-ready'},location.origin);
+  }else{
+    message('소식을 불러오는 중입니다');
+    startLoading();
+  }
 })();
 </script>
 </body>

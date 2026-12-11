@@ -40,7 +40,7 @@ except Exception:  # segno 없으면 QR 생략
     segno = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PARSER_VERSION = 2  # 본문 정리 규칙을 바꾸면 올린다 → 저장된 글도 다음 실행 때 다시 읽음
+PARSER_VERSION = 3  # 본문 정리 규칙을 바꾸면 올린다 → 저장된 글도 다음 실행 때 다시 읽음
 KST = dt.timezone(dt.timedelta(hours=9))
 DATE_FULL = re.compile(r"(?<!\d)(20\d\d)\s*[.\-/ ]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})(?!\d)")
 CAMPUS = ("강릉", "춘천", "원주", "삼척", "도계", "ALL")
@@ -326,6 +326,17 @@ def densest_block(soup):
             break
         best = nxt
     return best
+
+
+MAX_LINES = 60
+
+
+def cut_line(x, limit):
+    """아주 긴 줄만 띄어쓰기 자리에서 자르고 …를 붙인다."""
+    if len(x) <= limit:
+        return x
+    sp = x.rfind(" ", 0, limit)
+    return (x[:sp] if sp > limit * 0.6 else x[:limit]).rstrip() + "…"
 
 
 def make_summary(lines, limit=170):
@@ -614,7 +625,9 @@ def main():
             d = parse_detail(r.content, c["url"], c["title"])
             item["summary"] = make_summary(d["lines"])
             item["facts"] = make_facts(d["lines"])
-            item["lines"] = [x[:160] for x in d["lines"][:22]]  # 학과 양식의 본문 칸에 쓴다
+            # 학과 양식의 본문 칸과 관리자 페이지의 글자 고치기에 쓴다.
+            # 화면이 넘치는 부분을 줄 단위로 처리하므로 여기서는 넉넉히 둔다(문장 가운데서 자르지 않음).
+            item["lines"] = [cut_line(x, 400) for x in d["lines"][:MAX_LINES]]
             dl = find_deadline(c["title"], d["lines"], dt.date.fromisoformat(c["date"]))
             item["deadline"] = dl.isoformat() if dl else None
             srcs = d["images"][: int(c.get("_max_img") or cfg.get("max_images_per_post", 4))] or srcs

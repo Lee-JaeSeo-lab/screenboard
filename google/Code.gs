@@ -6,8 +6,10 @@
  *
  *  - 시트 '설정' : 아이디, 비밀번호, 새 글 자동 표시 여부
  *                  (비밀번호 칸을 비우면 로그인 없이 누구나 관리자 페이지를 쓸 수 있다)
- *  - 시트 '선택' : 글마다 [글 ID | 학과 화면 | 학교 화면 | 사진 | 제목 | 바꾼 시각]
+ *  - 시트 '선택' : 글마다 [글 ID | 학과 화면 | 학교 화면 | 사진 | 원래 제목 | 바꾼 시각 | 양식 | 고친 제목 | 고친 본문]
  *                  체크칸을 시트에서 직접 바꿔도 화면에 반영된다.
+ *                  양식: 비우면 자동, 공지 / 사진전 / 경축 / 사진만(글자 없이 사진만)
+ *                  고친 제목·고친 본문: 비우면 게시판 원래 글을 쓴다. 본문은 줄바꿈 그대로 화면에 나온다.
  *
  * 배포: 배포 > 새 배포 > 웹 앱, 실행 사용자 '나', 액세스 '모든 사용자'
  * 코드를 고친 뒤에는 배포 > 배포 관리 > 편집(연필) > 버전 '새 버전' > 배포 (주소가 그대로 유지됨)
@@ -17,7 +19,10 @@ var SHEET_SET = '설정';
 var SHEET_SEL = '선택';
 var KEY_ID = '아이디', KEY_PW = '비밀번호';
 var KEY_AUTO = {dept: '학과 새 글 자동 표시', school: '학교 새 글 자동 표시'};
-var HEAD = ['글 ID', '학과 화면', '학교 화면', '사진(줄마다 하나)', '제목', '바꾼 시각'];
+var HEAD = ['글 ID', '학과 화면', '학교 화면', '사진(줄마다 하나)', '원래 제목(참고)', '바꾼 시각',
+            '양식', '고친 제목', '고친 본문'];
+var NCOL = HEAD.length;
+var LAYOUT_KO = {note: '공지', photo: '사진전', cong: '경축', pics: '사진만'};
 
 function doGet(e) {
   try {
@@ -57,9 +62,12 @@ function doPost(e) {
       if (p === null) { if (i >= 0) del.push(i + 2); return; }
       var sc = p.screens || [];
       var row = [id, sc.indexOf('dept') >= 0, sc.indexOf('school') >= 0,
-                 (p.images || []).join('\n'), String(p.title || '').slice(0, 200), now];
-      if (i >= 0) t.getRange(i + 2, 1, 1, 6).setValues([row]);
-      else { t.appendRow(row); ids.push(id); }
+                 (p.images || []).join('\n'), String(p.ref || '').slice(0, 200), now,
+                 LAYOUT_KO[p.layout] || '', String(p.title || '').slice(0, 300), String(p.body || '').slice(0, 8000)];
+      var r = i >= 0 ? i + 2 : (ids.push(id), ids.length + 1);
+      t.getRange(r, 4, 1, 2).setNumberFormat('@');   // 글자 칸은 일반 텍스트 (=, 날짜처럼 생긴 글이 바뀌지 않게)
+      t.getRange(r, 7, 1, 3).setNumberFormat('@');
+      t.getRange(r, 1, 1, NCOL).setValues([row]);
     });
     del.sort(function (a, b) { return b - a; }).forEach(function (r) { t.deleteRow(r); });
     var last = t.getLastRow();
@@ -97,7 +105,12 @@ function sheets_() {
     sel.setColumnWidth(1, 190);
     sel.setColumnWidth(4, 260);
     sel.setColumnWidth(5, 420);
+    sel.setColumnWidth(8, 320);
+    sel.setColumnWidth(9, 520);
   }
+  // 예전 코드로 만든 시트(열 6개)도 새 열 이름을 채워 넣는다
+  var h = sel.getRange(1, 1, 1, NCOL).getValues()[0];
+  if (h.join('|') !== HEAD.join('|')) sel.getRange(1, 1, 1, NCOL).setValues([HEAD]).setFontWeight('bold');
   return {set: set, sel: sel};
 }
 
@@ -123,14 +136,15 @@ function setSetting_(set, key, value) {
 function readPosts_(sel) {
   var n = sel.getLastRow(), out = {};
   if (n < 2) return out;
-  sel.getRange(2, 1, n - 1, 4).getValues().forEach(function (r) {
+  sel.getRange(2, 1, n - 1, NCOL).getValues().forEach(function (r) {
     var id = String(r[0]).trim();
     if (!id) return;
     var sc = [];
     if (bool_(r[1], false)) sc.push('dept');
     if (bool_(r[2], false)) sc.push('school');
     var im = String(r[3] || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
-    out[id] = {screens: sc, images: im};
+    out[id] = {screens: sc, images: im, layout: layout_(r[6]),
+               title: text_(r[7]).replace(/\s*\n\s*/g, ' '), body: text_(r[8]).replace(/\r\n?/g, '\n')};
   });
   return out;
 }
@@ -144,6 +158,18 @@ function state_() {
     posts: readPosts_(sh.sel),
     updated_at: new Date().toISOString()
   };
+}
+
+function layout_(v) {
+  var s = String(v == null ? '' : v).trim();
+  for (var k in LAYOUT_KO) if (LAYOUT_KO[k] === s || k === s) return k;
+  return '';   // 빈칸·'자동'·모르는 값은 자동
+}
+
+function text_(v) {
+  if (v == null) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') return '';   // 날짜로 바뀐 칸은 무시
+  return String(v).replace(/^\s+|\s+$/g, '');
 }
 
 function bool_(v, def) {
