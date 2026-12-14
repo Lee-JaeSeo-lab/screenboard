@@ -861,6 +861,8 @@ function collectErr(r) {
   if (r.error === 'no_token') return 'GitHub 연결(토큰)이 아직 없습니다. 설치방법 5번을 해 주세요.';
   if (r.error === 'no_repo') return '어느 GitHub 저장소인지 모릅니다. 관리자 페이지를 GitHub 주소(…github.io/…)에서 열어 주세요.';
   if (r.error === 'auth') return '다시 로그인해 주세요.';
+  if (/external_request|scriptapp|권한|authoriz|permission/i.test(String(r.error)))   // 새 코드의 권한을 아직 허용하지 않음
+    return '구글 쪽 권한 허용이 아직 안 됐습니다. Apps Script 편집기에서 setup 함수를 한 번 실행해 권한을 허용한 뒤, 배포 관리에서 새 버전으로 배포해 주세요(설치방법 6번).';
   if (r.error === 'github') return r.code === 401 ? 'GitHub 토큰이 틀렸거나 기한이 지났습니다. 새 토큰을 넣어 주세요(설치방법 5번).'
     : (r.code === 403 || r.code === 404) ? 'GitHub 토큰에 이 저장소의 Actions 쓰기 권한이 없습니다(설치방법 5번).' : 'GitHub 오류 ' + r.code;
   return '최신화하지 못했습니다: ' + (r.error || '알 수 없는 오류');

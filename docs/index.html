@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>소식 스크린보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquare@2.0/nanumsquare.css">
@@ -14,7 +14,8 @@
   --paper:#F3F5F4; --ink:#14202B; --sea:#0B5C7A; --mark:#FFE14A; --mute:#5E6B75; --line:#CFD6D9;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
+html,body{margin:0;height:100%;background:#14202B;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.diag{position:fixed;left:8px;bottom:8px;z-index:99;max-width:760px;padding:10px 14px;border-radius:8px;background:rgba(0,0,0,.82);color:#fff;font:15px/1.5 monospace;white-space:pre-wrap;pointer-events:none}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;
   background:var(--paper);color:var(--ink);overflow:hidden;
   font-family:"Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
@@ -805,7 +806,7 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   function fsFull(){
     if(fsEl())return true;
     try{if(window.matchMedia&&window.matchMedia('(display-mode: fullscreen)').matches)return true;}catch(e){}
-    return window.screen&&window.innerHeight>=screen.height-1&&window.innerWidth>=screen.width-1;
+    return false;   // 창 크기 비교는 쓰지 않는다: 안드로이드 크롬은 주소창이 스크롤로 숨으면 창 = 화면 크기가 되어 버튼이 사라졌다
   }
   function fsExit(){var d=document;return d.exitFullscreen||d.webkitExitFullscreen||d.webkitCancelFullScreen||null;}
   function fsShow(){
@@ -825,6 +826,23 @@ html,body{margin:0;height:100%;background:#14202B;overflow:hidden}
   document.addEventListener('webkitfullscreenchange',function(){fsShow();fit();});
   window.addEventListener('resize',fsShow);
   fsShow();
+  // 누가 화면을 확대해 둔 채 떠나면 아무도 안 만진 지 1분 뒤 새로 고쳐 원래 크기로 (확대 막기가 안 먹는 브라우저 대비)
+  var lastTouch=Date.now();
+  document.addEventListener('touchstart',function(){lastTouch=Date.now();},true);
+  document.addEventListener('pointerdown',function(){lastTouch=Date.now();},true);
+  if(!PREVIEW&&window.visualViewport)setInterval(function(){
+    if(visualViewport.scale>1.05&&Date.now()-lastTouch>60000)location.reload();
+  },15000);
+  if(q.diag==='1'){ // ?diag=1 : 이 기기가 알려 주는 값 (전체 화면 버튼이 안 보일 때 원인 찾기)
+    var dg=document.createElement('div');dg.className='diag';document.body.appendChild(dg);
+    var paint=function(){
+      var dm='';try{dm=['fullscreen','standalone','minimal-ui','browser'].filter(function(m){return matchMedia('(display-mode: '+m+')').matches;})[0]||'?';}catch(e){}
+      dg.textContent='전체 화면 기능: '+(fsReq()?'있음':'없음 ← 이 브라우저는 페이지에서 전체 화면을 켤 수 없음')+'\n지금 전체 화면: '+(fsEl()?'예':'아니오')+' · 화면 방식: '+dm
+        +'\n창 '+innerWidth+'×'+innerHeight+' · 화면 '+screen.width+'×'+screen.height+' · 확대 '+(window.visualViewport?visualViewport.scale.toFixed(2):'?')
+        +'\n전체 화면 버튼: '+($('sfs').style.display==='none'?'숨김':'보임')+'\n'+navigator.userAgent;
+    };
+    paint();setInterval(paint,1000);
+  }
 
   /* 화면 꺼짐 막기 (지원하는 브라우저만. 안 되면 기기 설정에서 화면 꺼짐 시간을 '안 함'으로) */
   function wake(){
